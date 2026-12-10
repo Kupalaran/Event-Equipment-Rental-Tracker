@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AI slop vs. engineered · Event Equipment Rental Tracker</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/css/app.css">
+</head>
+<body>
+  <main class="mx-auto max-w-6xl px-5 py-8">
+    <a class="muted text-sm hover:underline" href="/">Back to the app</a>
+    <h1 class="mt-1 text-5xl">AI slop vs. engineered</h1>
+    <p class="muted mt-2 max-w-3xl">
+      The "before" screens and booking functions were generated from a single short prompt and accepted without review.
+      The "after" versions are the ones running in this system. The slop code is kept in the <code>ai-slop/</code>
+      folder of the repository and is never deployed.
+    </p>
+
+    <section class="mt-10" aria-labelledby="ui-h">
+      <h2 id="ui-h" class="text-3xl">Main screen, desktop (1280 × 800)</h2>
+      <div class="mt-4 grid gap-6 md:grid-cols-2">
+        <figure class="panel p-3">
+          <img src="/img/screenshots/slop-dashboard-desktop.png" alt="AI slop dashboard: purple gradient hero with a rocket emoji, fake stats such as 98% customer satisfaction and $56K revenue, and generic feature cards" class="w-full rounded-sm border border-alu-200" loading="lazy">
+          <figcaption class="mt-2 text-sm"><strong>Before.</strong> Purple gradient hero, made-up numbers in dollars, "Lorem ipsum" rows, a button that does nothing, and nothing about the shop's actual work.</figcaption>
+        </figure>
+        <figure class="panel p-3">
+          <img src="/img/screenshots/dashboard-desktop.png" alt="Engineered dashboard: counters for gear out with customers and overdue returns, and a two-week booking timeline drawn as tape strips" class="w-full rounded-sm border border-alu-200" loading="lazy">
+          <figcaption class="mt-2 text-sm"><strong>After.</strong> Real numbers from the database, a two-week timeline of what is out and what is reserved, overdue returns in red, and lists of what goes out or comes back next.</figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <section class="mt-10" aria-labelledby="phone-h">
+      <h2 id="phone-h" class="text-3xl">Main screen, phone (390 × 844)</h2>
+      <div class="mt-4 grid grid-cols-2 gap-6 md:max-w-2xl">
+        <figure class="panel p-3">
+          <img src="/img/screenshots/slop-dashboard-phone.png" alt="AI slop dashboard on a phone: the stat cards are squeezed side by side and the text overflows" class="w-full rounded-sm border border-alu-200" loading="lazy">
+          <figcaption class="mt-2 text-sm"><strong>Before.</strong> Fixed four-column row squeezes the cards; no phone layout.</figcaption>
+        </figure>
+        <figure class="panel p-3">
+          <img src="/img/screenshots/dashboard-phone.png" alt="Engineered dashboard on a phone: menu button, two-by-two counters, and a scrollable timeline" class="w-full rounded-sm border border-alu-200" loading="lazy">
+          <figcaption class="mt-2 text-sm"><strong>After.</strong> Collapsible menu, 2 × 2 counters, timeline scrolls sideways.</figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <section class="mt-10" aria-labelledby="feature-h">
+      <h2 id="feature-h" class="text-3xl">One feature: availability, pricing and damage charges</h2>
+      <p class="muted mt-1 max-w-3xl">The same 8 test cases run against both versions with <code>npm run test:slop</code>
+        (<code>ai-slop/compare.spec.js</code>).</p>
+      <div class="panel mt-4 overflow-x-auto">
+        <table class="table">
+          <thead><tr><th>Test case</th><th>AI slop (<code>ai-slop/booking-slop.js</code>)</th><th>Engineered (<code>src/services/*</code>)</th></tr></thead>
+          <tbody>
+            <tr><td>A booking that overlaps only part of the dates still holds the unit</td><td class="text-stop">Fails: only counts bookings fully inside the range, so gear is double-booked</td><td class="text-go">Passes</td></tr>
+            <tr><td>Available quantity is never negative</td><td class="text-stop">Fails: returns −2</td><td class="text-go">Passes</td></tr>
+            <tr><td>Same-day rental is charged for 1 day</td><td class="text-stop">Fails: charges ₱0 (end − start = 0 days)</td><td class="text-go">Passes</td></tr>
+            <tr><td>10th to 12th is charged for 3 days</td><td class="text-stop">Fails: charges 2 days</td><td class="text-go">Passes</td></tr>
+            <tr><td>End date before start date is rejected</td><td class="text-stop">Fails: returns a negative price</td><td class="text-go">Passes</td></tr>
+            <tr><td>Negative quantity is rejected</td><td class="text-stop">Fails: accepted</td><td class="text-go">Passes</td></tr>
+            <tr><td>Damaged (repairable) unit is charged 25%</td><td class="text-stop">Fails: charges the full replacement cost</td><td class="text-go">Passes</td></tr>
+            <tr><td>Return counts that do not add up are rejected</td><td class="text-stop">Fails: accepted silently</td><td class="text-go">Passes</td></tr>
+            <tr class="font-semibold"><td>Result</td><td class="text-stop">0 of 8 pass</td><td class="text-go">8 of 8 pass</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="mt-10" aria-labelledby="table-h">
+      <h2 id="table-h" class="text-3xl">Comparison</h2>
+      <div class="panel mt-4 overflow-x-auto">
+        <table class="table">
+          <thead><tr><th>Area</th><th>AI slop</th><th>Engineered</th></tr></thead>
+          <tbody>
+            <tr><td>Code structure</td><td>One HTML file with inline script; loose functions</td><td>routes → controllers → services → models; one job per module</td></tr>
+            <tr><td>Readability</td><td><code>var</code>, <code>==</code>, magic numbers</td><td><code>const</code>, named rules in <code>RULES</code>, comments on why</td></tr>
+            <tr><td>Validation</td><td>None on client or server</td><td>Every POST/PUT validated on the server; form messages on the page</td></tr>
+            <tr><td>Error handling</td><td><code>alert('Booked!')</code> even when the request fails</td><td>One error middleware, <code>{ "error": "..." }</code> JSON, 400/401/403/404/409/500</td></tr>
+            <tr><td>Security</td><td>API key hard-coded in the page; no auth</td><td>Keys in <code>.env</code>; scrypt-hashed passwords; HttpOnly session cookie; helmet; role checks</td></tr>
+            <tr><td>Accessibility</td><td>Light grey text on white (fails contrast); emoji as icons</td><td>Labels on every input, focus rings, skip link, AA contrast, <code>aria-live</code> updates</td></tr>
+            <tr><td>Responsiveness</td><td>Fixed 4-column row breaks on phones</td><td>Mobile menu, stacked grids, scrollable tables</td></tr>
+            <tr><td>Performance</td><td>No caching</td><td>Holiday API cached 12 h; one query per screen; built and minified CSS</td></tr>
+            <tr><td>Tests</td><td>None</td><td><code>npm test</code>: unit, Promise, endpoint and mocked API tests</td></tr>
+            <tr><td>Documentation</td><td>None</td><td>README with endpoint table, course-topic map, architecture page</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+</body>
+</html>
