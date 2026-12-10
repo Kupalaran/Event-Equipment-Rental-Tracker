@@ -1,0 +1,198 @@
+
+> event-equipment-rental-tracker@1.0.0 test:slop
+> node --test ai-slop/compare.spec.js
+
+▶ engineered version
+  ✔ a booking that overlaps only part of the requested dates still holds the unit (3.0831ms)
+  ✔ available quantity is never negative (0.3427ms)
+  ✔ a same-day rental is charged for 1 day (0.6259ms)
+  ✔ a 3-day rental (10th to 12th) is charged for 3 days (0.2316ms)
+  ✔ end date before start date is rejected (0.438ms)
+  ✔ a negative quantity is rejected (0.2098ms)
+  ✔ a damaged (repairable) unit is charged 25%, not the full replacement cost (0.2892ms)
+  ✔ return counts that do not add up are rejected (0.2389ms)
+✔ engineered version (7.4012ms)
+▶ slop version
+  ✖ a booking that overlaps only part of the requested dates still holds the unit (1.5679ms)
+  ✖ available quantity is never negative (5.5936ms)
+  ✖ a same-day rental is charged for 1 day (0.3794ms)
+  ✖ a 3-day rental (10th to 12th) is charged for 3 days (0.2627ms)
+  ✖ end date before start date is rejected (0.209ms)
+  ✖ a negative quantity is rejected (0.1324ms)
+  ✖ a damaged (repairable) unit is charged 25%, not the full replacement cost (0.2263ms)
+  ✖ return counts that do not add up are rejected (0.1341ms)
+✖ slop version (9.099ms)
+ℹ tests 16
+ℹ suites 2
+ℹ pass 8
+ℹ fail 8
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 161.3699
+
+✖ failing tests:
+
+test at ai-slop\compare.spec.js:37:5
+✖ a booking that overlaps only part of the requested dates still holds the unit (1.5679ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  2 !== 0
+  
+      at TestContext.<anonymous> (file:///D:/school/group%20project%20carl/node_project/event-equipment-rental-tracker/ai-slop/compare.spec.js:39:14)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1382:25)
+      at Test.start (node:internal/test_runner/test:1242:17)
+      at node:internal/test_runner/test:1867:71
+      at node:internal/per_context/primordials:504:82
+      at new Promise (<anonymous>)
+      at new SafePromise (node:internal/per_context/primordials:478:3)
+      at node:internal/per_context/primordials:504:9
+      at Array.map (<anonymous>) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 2,
+    expected: 0,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at ai-slop\compare.spec.js:41:5
+✖ available quantity is never negative (5.5936ms)
+  AssertionError [ERR_ASSERTION]: The expression evaluated to a falsy value:
+  
+    assert.ok(v.available(1, [{ start: '2026-12-10', end: '2026-12-10', qty: 3 }], '2026-12-10', '2026-12-10') >= 0)
+  
+      at TestContext.<anonymous> (file:///D:/school/group%20project%20carl/node_project/event-equipment-rental-tracker/ai-slop/compare.spec.js:42:14)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1382:25)
+      at Suite.processPendingSubtests (node:internal/test_runner/test:960:18)
+      at Test.postRun (node:internal/test_runner/test:1522:19)
+      at Test.run (node:internal/test_runner/test:1447:12)
+      at async Promise.all (index 0)
+      at async Suite.run (node:internal/test_runner/test:1869:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:960:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at ai-slop\compare.spec.js:44:5
+✖ a same-day rental is charged for 1 day (0.3794ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  0 !== 1000
+  
+      at TestContext.<anonymous> (file:///D:/school/group%20project%20carl/node_project/event-equipment-rental-tracker/ai-slop/compare.spec.js:45:14)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1382:25)
+      at Suite.processPendingSubtests (node:internal/test_runner/test:960:18)
+      at Test.postRun (node:internal/test_runner/test:1522:19)
+      at Test.run (node:internal/test_runner/test:1447:12)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:960:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 0,
+    expected: 1000,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at ai-slop\compare.spec.js:47:5
+✖ a 3-day rental (10th to 12th) is charged for 3 days (0.2627ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  4000 !== 6000
+  
+      at TestContext.<anonymous> (file:///D:/school/group%20project%20carl/node_project/event-equipment-rental-tracker/ai-slop/compare.spec.js:48:14)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1382:25)
+      at Suite.processPendingSubtests (node:internal/test_runner/test:960:18)
+      at Test.postRun (node:internal/test_runner/test:1522:19)
+      at Test.run (node:internal/test_runner/test:1447:12)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:960:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 4000,
+    expected: 6000,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at ai-slop\compare.spec.js:50:5
+✖ end date before start date is rejected (0.209ms)
+  AssertionError [ERR_ASSERTION]: Missing expected exception.
+      at TestContext.<anonymous> (file:///D:/school/group%20project%20carl/node_project/event-equipment-rental-tracker/ai-slop/compare.spec.js:51:14)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1382:25)
+      at Suite.processPendingSubtests (node:internal/test_runner/test:960:18)
+      at Test.postRun (node:internal/test_runner/test:1522:19)
+      at Test.run (node:internal/test_runner/test:1447:12)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:960:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: undefined,
+    expected: undefined,
+    operator: 'throws',
+    diff: 'simple'
+  }
+
+test at ai-slop\compare.spec.js:53:5
+✖ a negative quantity is rejected (0.1324ms)
+  AssertionError [ERR_ASSERTION]: Missing expected exception.
+      at TestContext.<anonymous> (file:///D:/school/group%20project%20carl/node_project/event-equipment-rental-tracker/ai-slop/compare.spec.js:54:14)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1382:25)
+      at Suite.processPendingSubtests (node:internal/test_runner/test:960:18)
+      at Test.postRun (node:internal/test_runner/test:1522:19)
+      at Test.run (node:internal/test_runner/test:1447:12)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:960:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: undefined,
+    expected: undefined,
+    operator: 'throws',
+    diff: 'simple'
+  }
+
+test at ai-slop\compare.spec.js:56:5
+✖ a damaged (repairable) unit is charged 25%, not the full replacement cost (0.2263ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  10000 !== 2500
+  
+      at TestContext.<anonymous> (file:///D:/school/group%20project%20carl/node_project/event-equipment-rental-tracker/ai-slop/compare.spec.js:57:14)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1382:25)
+      at Suite.processPendingSubtests (node:internal/test_runner/test:960:18)
+      at Test.postRun (node:internal/test_runner/test:1522:19)
+      at Test.run (node:internal/test_runner/test:1447:12)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:960:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 10000,
+    expected: 2500,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at ai-slop\compare.spec.js:59:5
+✖ return counts that do not add up are rejected (0.1341ms)
+  AssertionError [ERR_ASSERTION]: Missing expected exception.
+      at TestContext.<anonymous> (file:///D:/school/group%20project%20carl/node_project/event-equipment-rental-tracker/ai-slop/compare.spec.js:60:14)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1382:25)
+      at Suite.processPendingSubtests (node:internal/test_runner/test:960:18)
+      at Test.postRun (node:internal/test_runner/test:1522:19)
+      at Test.run (node:internal/test_runner/test:1447:12)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:960:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: undefined,
+    expected: undefined,
+    operator: 'throws',
+    diff: 'simple'
+  }
