@@ -1,0 +1,157 @@
+@import "tailwindcss";
+
+/* Source files Tailwind scans for class names */
+@source "../";
+
+@theme {
+  --font-sans: "Barlow", ui-sans-serif, system-ui, sans-serif;
+  --font-cond: "Barlow Condensed", "Barlow", ui-sans-serif, sans-serif;
+
+  /* Road-case palette: brushed aluminum, navy stencil ink, gaffer-tape yellow */
+  --color-alu-50: #f6f7f8;
+  --color-alu-100: #eceef1;
+  --color-alu-200: #dde1e6;
+  --color-alu-300: #c3c9d1;
+  --color-alu-500: #7b8594;
+  --color-alu-600: #5b6473;
+  --color-ink-700: #2b3a52;
+  --color-ink-800: #1d2a3f;
+  --color-ink-900: #131d2e;
+  --color-tape: #f2c230;
+  --color-tape-dark: #c99a0a;
+  --color-signal: #2459c4;
+  --color-go: #1d7f4e;
+  --color-warn: #b45d09;
+  --color-stop: #c0322b;
+}
+
+@layer base {
+  html {
+    color-scheme: light dark;
+  }
+  body {
+    @apply bg-alu-100 text-ink-900 font-sans antialiased;
+  }
+  h1, h2, h3 {
+    @apply font-cond font-semibold tracking-tight;
+  }
+  :focus-visible {
+    outline: 3px solid var(--color-signal);
+    outline-offset: 2px;
+  }
+  @media (prefers-color-scheme: dark) {
+    body {
+      @apply bg-ink-900 text-alu-100;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: 0.01ms !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}
+
+@utility btn {
+    @apply inline-flex items-center justify-center gap-2 rounded px-4 py-2 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50;
+}
+
+@utility badge {
+    @apply inline-block rounded-sm px-2 py-0.5 text-xs font-semibold;
+}
+
+@layer components {
+  .panel {
+    @apply rounded-md border border-alu-300 bg-white;
+  }
+  .muted {
+    @apply text-alu-600 dark:text-alu-300;
+  }
+  .error-text {
+    @apply text-sm font-medium text-stop dark:text-[#ff8a80];
+  }
+  .notice {
+    @apply rounded border-l-4 border-tape-dark bg-tape/15 px-3 py-2 text-sm;
+  }
+  .field-label {
+    @apply mb-1 block text-sm font-medium text-ink-700;
+  }
+  .input {
+    @apply w-full rounded border border-alu-300 bg-white px-3 py-2 text-base text-ink-900 placeholder:text-alu-500;
+  }
+  .input[aria-invalid="true"] {
+    @apply border-stop;
+  }
+  .btn-primary {
+    @apply btn bg-ink-800 text-white hover:bg-ink-700;
+  }
+  .btn-secondary {
+    @apply btn border border-alu-300 bg-white text-ink-800 hover:bg-alu-50;
+  }
+  .btn-danger {
+    @apply btn border border-stop/40 bg-white text-stop hover:bg-stop/5;
+  }
+  .btn-sm {
+    @apply px-2.5 py-1 text-xs;
+  }
+  .table {
+    @apply w-full border-collapse text-left text-sm;
+  }
+  .table th {
+    @apply border-b border-alu-300 px-3 py-2 font-semibold text-alu-600;
+  }
+  .table td {
+    @apply border-b border-alu-200 px-3 py-2 align-top;
+  }
+  .badge-reserved { @apply bg-signal/10 text-signal; }
+  .badge-released { @apply bg-warn/10 text-warn; }
+  .badge-returned { @apply bg-go/10 text-go; }
+  .badge-cancelled { @apply bg-alu-200 text-alu-600; }
+  .badge-overdue { @apply bg-stop text-white; }
+  .badge-paid { @apply bg-go/10 text-go; }
+  .badge-pending { @apply bg-warn/10 text-warn; }
+  .badge-failed, .badge-expired { @apply bg-stop/10 text-stop; }
+
+  .nav-link {
+    @apply flex items-center rounded px-3 py-2 text-sm font-medium text-alu-200 hover:bg-ink-700 hover:text-white;
+  }
+  .nav-link[aria-current="page"] {
+    @apply bg-ink-700 text-white shadow-[inset_3px_0_0_var(--color-tape)];
+  }
+
+  /* The one loud element: gaffer-tape strips on the booking timeline */
+  .tape {
+    @apply absolute h-7 truncate rounded-[2px] bg-tape px-2 text-xs leading-7 font-semibold text-ink-900;
+    clip-path: polygon(0 4%, 2% 0, 98% 6%, 100% 0, 99% 96%, 100% 100%, 1% 94%, 0 100%);
+  }
+  .tape-reserved {
+    @apply bg-tape/45;
+  }
+  .tape-overdue {
+    @apply bg-stop text-white;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    .panel { @apply border-ink-700 bg-ink-800; }
+    .field-label { @apply text-alu-200; }
+    .input { @apply border-ink-700 bg-ink-900 text-alu-100; }
+    .btn-secondary { @apply border-ink-700 bg-ink-800 text-alu-100 hover:bg-ink-700; }
+    .btn-danger { @apply bg-ink-800; }
+    .table th { @apply border-ink-700 text-alu-300; }
+    .table td { @apply border-ink-700; }
+    .badge-cancelled { @apply bg-ink-700 text-alu-300; }
+    .badge-reserved { @apply text-[#8fb0f5]; }
+    .badge-released { @apply text-[#f0a860]; }
+    .badge-returned, .badge-paid { @apply text-[#6fd3a0]; }
+    .tape-reserved { @apply text-alu-100; }
+  }
+}
+
+@layer components {
+  [role="tab"] {
+    @apply text-alu-600 dark:text-alu-300;
+  }
+  [role="tab"][aria-selected="true"] {
+    @apply bg-white text-ink-900 shadow-sm dark:bg-ink-700 dark:text-white;
+  }
+}
