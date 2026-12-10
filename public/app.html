@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Rental desk · Event Equipment Rental Tracker</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/css/app.css">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='3' y='7' width='26' height='18' rx='2' fill='%23131d2e'/%3E%3Crect x='3' y='14' width='26' height='4' fill='%23f2c230'/%3E%3C/svg%3E">
+</head>
+<body class="min-h-screen md:grid md:grid-cols-[15rem_1fr]">
+  <a href="#main" class="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-50 focus:rounded focus:bg-white focus:p-2">Skip to content</a>
+
+  <header class="bg-ink-900 text-white md:sticky md:top-0 md:h-screen">
+    <div class="flex items-center justify-between px-4 py-4 md:block">
+      <a href="#/" class="block font-cond text-xl leading-tight font-bold">Event Equipment<br class="hidden md:block"> Rental Tracker</a>
+      <button id="menu-toggle" class="btn-sm btn border border-ink-700 text-white md:hidden" aria-expanded="false" aria-controls="nav">Menu</button>
+    </div>
+    <nav id="nav" class="hidden px-3 pb-4 md:block" aria-label="Main">
+      <ul class="space-y-1" id="nav-list"></ul>
+      <div class="mt-6 border-t border-ink-700 pt-4 text-sm">
+        <p id="who" class="px-3 text-alu-200"></p>
+        <button id="logout" class="nav-link mt-2 w-full">Sign out</button>
+        <a class="nav-link" href="/architecture">System architecture</a>
+        <a class="nav-link" href="/compare">AI slop vs. engineered</a>
+      </div>
+    </nav>
+  </header>
+
+  <main id="main" class="min-w-0 px-4 py-6 md:px-8" tabindex="-1">
+    <p class="muted">Loading…</p>
+  </main>
+
+  <div id="toast" class="pointer-events-none fixed bottom-4 left-1/2 z-50 -translate-x-1/2" role="status" aria-live="polite"></div>
+  <dialog id="dialog" class="m-auto w-[min(36rem,calc(100vw-2rem))] rounded-md border border-alu-300 p-0 backdrop:bg-ink-900/50 dark:border-ink-700 dark:bg-ink-800 dark:text-alu-100"></dialog>
+  <script type="module" src="/js/app.js"></script>
+</body>
+</html>
