@@ -337,9 +337,9 @@ The `ai-slop/` folder was generated from one short prompt and kept unreviewed on
 
 | Name | GitHub username | Role |
 | --- | --- | --- |
-| _Member 1_ | _@username_ | _e.g. Backend: rentals, availability, payments_ |
-| _Member 2_ | _@username_ | _e.g. Frontend and UI/UX, AI slop comparison_ |
-| _Member 3_ | _@username_ | _e.g. Tests, external APIs, deployment, docs_ |
+| Ace Pacopac | Kupalaran | _e.g. Backend: rentals, availability, payments_ |
+| Airish Dhyn Castillo | dhyncas | _e.g. Frontend and UI/UX, AI slop comparison_ |
+| Antonio Celeste | Skyyy001 | _e.g. Tests, external APIs, deployment, docs_ |
 
 ## 16. Git workflow
 
