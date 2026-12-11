@@ -1,0 +1,162 @@
+
+> event-equipment-rental-tracker@1.0.0 test
+> node --test
+
+▶ health, 404 and error format
+  ✔ GET /api/health returns ok (77.1411ms)
+  ✔ unknown endpoint returns 404 JSON (14.2473ms)
+  ✔ malformed JSON returns 400 JSON (49.2076ms)
+✔ health, 404 and error format (1424.6198ms)
+▶ auth and roles
+  ✔ sample data has at least 20 users per role (0.7187ms)
+  ✔ wrong password is 401 with a generic message (73.2045ms)
+  ✔ register a new customer (201), then duplicate email (409), then weak password (400) (94.2488ms)
+  ✔ protected endpoints need a session (401) and the right role (403) (100.1419ms)
+  ✔ logout ends the session (80.7828ms)
+✔ auth and roles (350.09ms)
+▶ equipment CRUD
+  ✔ lists at least 20 items with categories (67.7448ms)
+  ✔ create (201), validation (400), duplicate SKU (409), update (200), delete (204), then 404 (149.5552ms)
+  ✔ customers cannot change the catalog (403) (83.4729ms)
+  ✔ an item used in rentals cannot be deleted (409) (95.8834ms)
+✔ equipment CRUD (397.5509ms)
+▶ booking workflow
+  ✔ validation errors return 400 (88.1201ms)
+  ✔ unknown equipment returns 404 (71.1351ms)
+  ✔ customer books equipment (201) with a holiday surcharge from the mocked holiday API (83.5799ms)
+  ✔ double booking the same units for overlapping dates is refused (409) (59.8219ms)
+  ✔ availability shows 0 free units for those dates (56.8796ms)
+  ✔ another customer cannot see this rental (404); missing rental is 404 (74.6494ms)
+  ✔ customer edits the reserved booking (PUT 200) (70.8749ms)
+  ✔ equipment cannot be released before the deposit is paid (409) (82.8402ms)
+  ✔ payment validation: amount above the balance is refused (400) (82.157ms)
+  ✔ simulated online deposit, then release (200) (183.8672ms)
+  ✔ return checklist: counts must add up (400), then damage is charged (200) (101.1561ms)
+  ✔ a returned rental cannot be deleted (409) (63.4059ms)
+  ✔ a reserved booking without payments can be deleted by the owner (204) (166.3269ms)
+  ✔ booking still works when the holiday API is down (no surcharge, friendly note) (85.6276ms)
+✔ booking workflow (1271.9721ms)
+▶ Xendit webhook
+  ✔ rejects a request without the right token (401) (3.0572ms)
+  ✔ marks a pending payment paid only with a valid token and matching amount (12.4231ms)
+✔ Xendit webhook (15.8383ms)
+▶ reports and external API endpoint
+  ✔ utilization report as JSON and as a CSV download (91.1941ms)
+  ✔ report with an invalid period returns 400 (58.3246ms)
+  ✔ GET /api/holidays returns 503 with a friendly message when the API is down (81.4073ms)
+✔ reports and external API endpoint (231.2909ms)
+▶ password hashing (async, crypto.scrypt)
+  ✔ resolves with a salted hash that verifies (190.2997ms)
+  ✔ the same password gets a different salt each time (159.9563ms)
+  ✔ wrong password or a malformed stored hash returns false (113.0635ms)
+✔ password hashing (async, crypto.scrypt) (466.4671ms)
+▶ session tokens
+  ✔ token is random and only its hash is stored (0.7934ms)
+  ✔ safeEqual compares in constant time and handles different lengths (0.2233ms)
+✔ session tokens (1.3155ms)
+▶ peakUsage
+  ✔ uses the busiest single day, not the sum of all bookings (3.8572ms)
+  ✔ no bookings in range means zero (1.2408ms)
+  ✔ boundary: a one-day range on the last day of a booking counts it (0.5027ms)
+✔ peakUsage (8.7749ms)
+▶ availableQuantity
+  ✔ subtracts the peak and units out of service (0.7427ms)
+  ✔ never returns a negative number when overbooked (0.3877ms)
+  ✔ boundary: exactly fully booked is 0, one more unit is 1 (0.7686ms)
+✔ availableQuantity (2.476ms)
+▶ findShortages
+  ✔ returns nothing when everything fits (2.7412ms)
+  ✔ reports items that are short or unknown (0.6638ms)
+  ✔ boundary: requesting exactly what is available is allowed (0.5169ms)
+✔ findShortages (4.5831ms)
+▶ mergeItemLines
+  ✔ adds up duplicate lines for the same item (4.6333ms)
+  ✔ empty list stays empty (0.5911ms)
+✔ mergeItemLines (6.0964ms)
+▶ validateRentalPeriod
+  ✔ returns the number of days for a valid future period (7.4075ms)
+  ✔ rejects end before start, past dates and bad dates (1.3866ms)
+  ✔ boundary: today is allowed, 30 days is allowed, 31 is not (0.5502ms)
+✔ validateRentalPeriod (10.9114ms)
+▶ parseISODate
+  ✔ accepts a real calendar date (4.8205ms)
+  ✔ rejects impossible dates and wrong formats (0.5474ms)
+  ✔ boundary: accepts Feb 29 on a leap year only (0.8879ms)
+✔ parseISODate (9.3656ms)
+▶ daysInclusive / addDays / eachDay
+  ✔ counts both ends of the range (0.9182ms)
+  ✔ boundary: same day is 1 day, across a year end works (2.1368ms)
+  ✔ throws on an invalid date (1.2148ms)
+✔ daysInclusive / addDays / eachDay (5.007ms)
+▶ rangesOverlap / overlapDays
+  ✔ ranges that share a day overlap (0.7417ms)
+  ✔ ranges that only touch end-to-start without sharing a day do not overlap (0.3616ms)
+  ✔ todayISO returns the Manila date for a UTC instant (55.8991ms)
+✔ rangesOverlap / overlapDays (57.7724ms)
+▶ fetchPhHolidays
+  ✔ resolves with mapped holidays (resolved Promise) (7.9804ms)
+  ✔ caches the result: a second call does not hit the API (1.4208ms)
+  ✔ rejects when the API returns an error status (rejected Promise) (2.2474ms)
+  ✔ rejects with a friendly message on timeout and rate limit (1.648ms)
+  ✔ rejects an invalid year without calling the API (1.0866ms)
+✔ fetchPhHolidays (17.4776ms)
+▶ getHolidaysInRange
+  ✔ filters to the requested dates and spans two years (9.1299ms)
+  ✔ never throws: falls back to "unavailable" when the API is down (1.1726ms)
+✔ getHolidaysInRange (10.7406ms)
+▶ quoteRental
+  ✔ prices quantity x rate x days and a 30% deposit (4.7111ms)
+  ✔ adds 10% of a day per holiday inside the period (2.3769ms)
+  ✔ rejects empty items and bad quantities (1.1983ms)
+  ✔ boundary: a one-day rental of a free item costs nothing (0.5368ms)
+✔ quoteRental (15.0987ms)
+▶ computeBalance
+  ✔ subtracts paid payments only (0.9261ms)
+  ✔ refunds reduce the amount paid; overpayment shows as credit (0.3377ms)
+  ✔ boundary: paying exactly the deposit counts as deposit paid (0.5336ms)
+✔ computeBalance (2.4073ms)
+▶ nextAmountDue
+  ✔ asks for the rest of the deposit first (0.6689ms)
+  ✔ then the balance (0.3428ms)
+  ✔ boundary: nothing due returns null (0.3661ms)
+✔ nextAmountDue (2.2034ms)
+▶ utilizationReport
+  ✔ computes unit-days, utilization % and revenue inside the period only (2.2427ms)
+  ✔ sorts busiest first, lists idle items and averages utilization (2.0336ms)
+  ✔ rejects a period that ends before it starts (1.0802ms)
+  ✔ boundary: item with zero units owned has 0% instead of dividing by zero (0.5054ms)
+✔ utilizationReport (8.6438ms)
+▶ toCSV
+  ✔ writes a header row and escapes commas and quotes (0.8906ms)
+  ✔ boundary: no rows gives just the header; null becomes empty (0.285ms)
+✔ toCSV (3.007ms)
+▶ assessReturnLine
+  ✔ all units back in good condition costs nothing (1.968ms)
+  ✔ damaged = 25% of replacement cost, missing = 100% (0.3939ms)
+  ✔ rejects counts that do not add up or are negative (1.1751ms)
+  ✔ boundary: every unit missing charges the full replacement cost (1.9925ms)
+✔ assessReturnLine (8.3293ms)
+▶ summarizeReturn
+  ✔ adds up every line (2.028ms)
+  ✔ boundary: empty checklist sums to zero (0.3199ms)
+✔ summarizeReturn (2.7887ms)
+▶ validators
+  ✔ return cleaned values (3.7751ms)
+  ✔ throw a 400 HttpError with a readable message (1.5454ms)
+  ✔ boundary: min and max are inclusive (0.4936ms)
+✔ validators (8.5159ms)
+▶ Xendit service (mocked, test mode)
+  ✔ createInvoice sends the amount with Basic auth and returns the checkout URL (6.5852ms)
+  ✔ rejects with the provider message when Xendit returns an error (1.3137ms)
+  ✔ rejects with a friendly message when the provider is unreachable (0.8292ms)
+  ✔ webhook token must match exactly (0.6909ms)
+  ✔ maps Xendit statuses to ours (0.4518ms)
+✔ Xendit service (mocked, test mode) (12.5123ms)
+ℹ tests 96
+ℹ suites 27
+ℹ pass 96
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 4450.4624
