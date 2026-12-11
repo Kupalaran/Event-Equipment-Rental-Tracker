@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sign in · Event Equipment Rental Tracker</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/css/app.css">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='3' y='7' width='26' height='18' rx='2' fill='%23131d2e'/%3E%3Crect x='3' y='14' width='26' height='4' fill='%23f2c230'/%3E%3C/svg%3E">
+</head>
+<body class="min-h-screen">
+  <main class="mx-auto grid min-h-screen max-w-5xl items-center gap-10 px-5 py-10 md:grid-cols-[1.1fr_1fr]">
+    <section>
+      <p class="font-cond text-lg font-semibold text-tape-dark">Rental desk</p>
+      <h1 class="mt-1 text-5xl leading-none md:text-6xl">Event Equipment<br>Rental Tracker</h1>
+      <p class="muted mt-5 max-w-md text-lg">
+        Book speakers, lights, staging and tents without double-booking. Track deposits, check
+        gear back in, and see which items earn their shelf space.
+      </p>
+      <dl class="mt-8 grid max-w-md grid-cols-3 gap-4 border-t border-alu-300 pt-5 text-sm dark:border-ink-700">
+        <div><dt class="muted">Customers</dt><dd class="font-medium">Book and pay deposits online</dd></div>
+        <div><dt class="muted">Staff</dt><dd class="font-medium">Release and check in gear</dd></div>
+        <div><dt class="muted">Owner</dt><dd class="font-medium">Catalog and utilization</dd></div>
+      </dl>
+    </section>
+
+    <section class="panel p-6 md:p-8" aria-labelledby="form-title">
+      <div class="mb-6 flex gap-1 rounded bg-alu-100 p-1 dark:bg-ink-900" role="tablist">
+        <button class="btn flex-1" role="tab" id="tab-login" aria-selected="true" aria-controls="login-form">Sign in</button>
+        <button class="btn flex-1" role="tab" id="tab-register" aria-selected="false" aria-controls="register-form">Create account</button>
+      </div>
+      <h2 id="form-title" class="sr-only">Account</h2>
+
+      <form id="login-form" class="space-y-4" novalidate>
+        <div>
+          <label class="field-label" for="login-email">Email</label>
+          <input class="input" id="login-email" name="email" type="email" autocomplete="username" required>
+        </div>
+        <div>
+          <label class="field-label" for="login-password">Password</label>
+          <input class="input" id="login-password" name="password" type="password" autocomplete="current-password" required>
+        </div>
+        <p class="error-text" role="alert" data-error></p>
+        <button class="btn-primary w-full py-2.5" type="submit">Sign in</button>
+        <details class="text-sm">
+          <summary class="muted cursor-pointer">Sample accounts for testing</summary>
+          <p class="muted mt-2">owner01@example.com, staff01@example.com or customer01@example.com
+            (01 to 20 for each role). Password: <code>Rental2026!</code></p>
+        </details>
+      </form>
+
+      <form id="register-form" class="space-y-4" novalidate hidden>
+        <div>
+          <label class="field-label" for="reg-name">Full name</label>
+          <input class="input" id="reg-name" name="name" autocomplete="name" required minlength="2">
+        </div>
+        <div>
+          <label class="field-label" for="reg-email">Email</label>
+          <input class="input" id="reg-email" name="email" type="email" autocomplete="email" required>
+        </div>
+        <div>
+          <label class="field-label" for="reg-phone">Mobile number <span class="muted font-normal">(optional)</span></label>
+          <input class="input" id="reg-phone" name="phone" type="tel" autocomplete="tel" placeholder="0917 123 4567">
+        </div>
+        <div>
+          <label class="field-label" for="reg-password">Password</label>
+          <input class="input" id="reg-password" name="password" type="password" autocomplete="new-password" required minlength="8" aria-describedby="pw-hint">
+          <p id="pw-hint" class="muted mt-1 text-xs">At least 8 characters with a letter and a number.</p>
+        </div>
+        <p class="error-text" role="alert" data-error></p>
+        <button class="btn-primary w-full py-2.5" type="submit">Create account</button>
+      </form>
+    </section>
+  </main>
+  <footer class="muted pb-6 text-center text-sm">
+    <a class="underline" href="/architecture">System architecture</a> ·
+    <a class="underline" href="/compare">AI slop vs. engineered</a>
+  </footer>
+  <script type="module" src="/js/login.js"></script>
+</body>
+</html>

@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<!-- AI SLOP VERSION: generated from one prompt ("make a modern dashboard for an equipment rental app")
+     and accepted without review. Kept only for the before/after comparison. Never deployed. -->
+<html>
+<head>
+<title>RentPro Dashboard</title>
+<style>
+  body { margin: 0; font-family: 'Inter', sans-serif; background: #f5f3ff; }
+  .hero { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; padding: 60px 40px; text-align: center; }
+  .hero h1 { font-size: 48px; margin: 0; }
+  .hero p { font-size: 20px; opacity: 0.8; }
+  .hero button { margin-top: 20px; padding: 14px 32px; border-radius: 50px; border: none; background: white; color: #764ba2; font-weight: bold; font-size: 16px; cursor: pointer; }
+  .stats { display: flex; gap: 20px; padding: 40px; }
+  .card { flex: 1; background: white; border-radius: 20px; padding: 30px; box-shadow: 0 10px 30px rgba(0,0,0,0.1); text-align: center; }
+  .card h2 { font-size: 42px; margin: 0; background: linear-gradient(135deg, #667eea, #764ba2); -webkit-background-clip: text; color: transparent; }
+  .card p { color: #aaa; }
+  .features { display: flex; gap: 20px; padding: 0 40px 40px; }
+  .feature { flex: 1; background: white; border-radius: 20px; padding: 30px; box-shadow: 0 10px 30px rgba(0,0,0,0.1); }
+  .feature .icon { font-size: 40px; }
+  .feature h3 { color: #333; }
+  .feature p { color: #bbb; }
+  table { width: calc(100% - 80px); margin: 0 40px; background: white; border-radius: 20px; }
+  td, th { padding: 16px; color: #999; }
+</style>
+</head>
+<body>
+  <div class="hero">
+    <h1>🚀 Welcome to RentPro!</h1>
+    <p>The ultimate all-in-one solution to revolutionize your rental business ✨</p>
+    <button onclick="">Get Started Today!</button>
+  </div>
+  <div class="stats">
+    <div class="card"><h2>1,234</h2><p>Total Rentals</p></div>
+    <div class="card"><h2>98%</h2><p>Customer Satisfaction</p></div>
+    <div class="card"><h2>$56K</h2><p>Revenue</p></div>
+    <div class="card"><h2>24/7</h2><p>Support</p></div>
+  </div>
+  <div class="features">
+    <div class="feature"><div class="icon">📦</div><h3>Smart Inventory</h3><p>Manage all your equipment seamlessly with powerful tools.</p></div>
+    <div class="feature"><div class="icon">📅</div><h3>Easy Booking</h3><p>Book anything in seconds with our intuitive interface.</p></div>
+    <div class="feature"><div class="icon">📊</div><h3>Analytics</h3><p>Unlock insights that drive growth and success.</p></div>
+  </div>
+  <table>
+    <tr><th>Item</th><th>Customer</th><th>Status</th></tr>
+    <tr><td>Lorem ipsum</td><td>John Doe</td><td>Active</td></tr>
+    <tr><td>Lorem ipsum</td><td>Jane Smith</td><td>Pending</td></tr>
+    <tr><td>Lorem ipsum</td><td>John Doe</td><td>Active</td></tr>
+  </table>
+  <script>
+    const API_KEY = "xnd_production_REPLACE_ME"; // hard-coded secret
+    function book(item, qty) { fetch('/book?item=' + item + '&qty=' + qty); alert('Booked!'); }
+  </script>
+</body>
+</html>
