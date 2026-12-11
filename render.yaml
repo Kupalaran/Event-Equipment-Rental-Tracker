@@ -1,0 +1,23 @@
+services:
+  - type: web
+    name: event-equipment-rental-tracker
+    runtime: node
+    plan: free
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: NODE_VERSION
+        value: 22.14.0
+      - key: APP_URL
+        sync: false
+      - key: XENDIT_SECRET_KEY
+        sync: false
+      - key: XENDIT_CALLBACK_TOKEN
+        sync: false
+      - key: PAYMENT_SIMULATOR
+        value: "true"
+      - key: RESEND_API_KEY
+        sync: false

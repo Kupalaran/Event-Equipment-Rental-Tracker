@@ -1,0 +1,225 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>System Architecture · Event Equipment Rental Tracker</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #eceef1; --panel: #ffffff; --ink: #131d2e; --muted: #5b6473; --line: #c3c9d1;
+    --live: #1d7f4e; --inactive: #8a6d00; --sim: #2459c4; --planned: #7b8594; --tape: #f2c230;
+    color-scheme: light dark;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #131d2e; --panel: #1d2a3f; --ink: #eceef1; --muted: #c3c9d1; --line: #2b3a52;
+      --live: #6fd3a0; --inactive: #e8c547; --sim: #8fb0f5; --planned: #9aa3b0; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.5 "Barlow", system-ui, sans-serif; }
+  h1, h2, h3 { font-family: "Barlow Condensed", "Barlow", sans-serif; font-weight: 600; line-height: 1.1; margin: 0; }
+  main { max-width: 72rem; margin: 0 auto; padding: 2rem 1.25rem 4rem; }
+  a { color: inherit; }
+  header.top { border-bottom: 3px solid var(--tape); padding-bottom: 1.5rem; }
+  header.top h1 { font-size: clamp(2.2rem, 5vw, 3.4rem); }
+  header.top p { max-width: 46rem; color: var(--muted); }
+  .legend { display: flex; flex-wrap: wrap; gap: .5rem 1.25rem; margin: 1rem 0 0; padding: 0; list-style: none; font-size: .9rem; }
+  .legend li { display: flex; align-items: center; gap: .4rem; }
+  .dot { width: .75rem; height: .75rem; border-radius: 50%; display: inline-block; flex: none; }
+  .live { --c: var(--live); } .inactive { --c: var(--inactive); } .sim { --c: var(--sim); } .planned { --c: var(--planned); }
+  .dot { background: var(--c); }
+  .planned .dot { background: transparent; border: 2px dashed var(--c); }
+  section { margin-top: 2.5rem; }
+  section > h2 { font-size: 1.9rem; margin-bottom: .75rem; }
+  .layer { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 1rem; }
+  .layer h3 { font-size: 1.3rem; display: flex; justify-content: space-between; gap: 1rem; align-items: baseline; }
+  .layer h3 small { font-family: "Barlow", sans-serif; font-weight: 500; font-size: .85rem; color: var(--muted); }
+  .chips { display: grid; grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr)); gap: .5rem; margin-top: .75rem; }
+  .chip { border: 1px solid var(--line); border-left: 4px solid var(--c); border-radius: 4px; padding: .5rem .65rem; font-size: .92rem; }
+  .chip.planned { border-left-style: dashed; }
+  .chip b { display: block; }
+  .chip span { color: var(--muted); font-size: .85rem; }
+  .connector { text-align: center; color: var(--muted); font-size: .85rem; padding: .35rem 0; position: relative; }
+  .connector::before { content: ""; display: block; width: 2px; height: .9rem; background: var(--line); margin: 0 auto .2rem; }
+  .connector b { background: var(--tape); color: #131d2e; padding: .05rem .5rem; border-radius: 2px; font-weight: 600; }
+  .pipeline { display: grid; grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); gap: .5rem; list-style: none; padding: 0; margin: 0; counter-reset: step; }
+  .pipeline li { background: var(--panel); border: 1px solid var(--line); border-top: 4px solid var(--c); border-radius: 4px; padding: .75rem; font-size: .92rem; counter-increment: step; }
+  .pipeline li::before { content: counter(step) "."; font-family: "Barlow Condensed", sans-serif; font-weight: 700; font-size: 1.2rem; margin-right: .3rem; }
+  .pipeline li span { display: block; color: var(--muted); font-size: .85rem; }
+  .flows { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(20rem, 1fr)); }
+  .flow { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 1rem 1.25rem; }
+  .flow ol { padding-left: 1.3rem; margin: .5rem 0 0; }
+  .flow li { margin: .35rem 0; }
+  code { font-size: .88em; background: color-mix(in srgb, var(--line) 35%, transparent); padding: 0 .25rem; border-radius: 3px; }
+  table { border-collapse: collapse; width: 100%; font-size: .92rem; background: var(--panel); }
+  th, td { text-align: left; border-bottom: 1px solid var(--line); padding: .5rem .6rem; vertical-align: top; }
+  .scroll { overflow-x: auto; border: 1px solid var(--line); border-radius: 6px; }
+  footer { margin-top: 3rem; color: var(--muted); font-size: .9rem; }
+</style>
+</head>
+<body>
+<main>
+  <header class="top">
+    <h1>Event Equipment Rental Tracker: System Architecture</h1>
+    <p>A web system for sound system and event equipment rental shops. Customers reserve gear for their event dates,
+      the system refuses any booking that would double-book a unit, staff collect a 30% deposit before release and check
+      every unit back in with a return checklist that charges damaged or missing items, and the owner sees a utilization
+      report of which items earn their shelf space. Node.js 22+ with Express 5, SQLite through the built-in <code>node:sqlite</code>
+      module, and a Tailwind CSS frontend served by the same app.</p>
+    <ul class="legend" aria-label="Status legend">
+      <li class="live"><span class="dot"></span>Live: built and running</li>
+      <li class="inactive"><span class="dot"></span>Inactive: set up, needs a key to switch on</li>
+      <li class="sim"><span class="dot"></span>Simulated: demo stand-in</li>
+      <li class="planned"><span class="dot"></span>Planned: not built yet</li>
+    </ul>
+  </header>
+
+  <section aria-labelledby="layers-h">
+    <h2 id="layers-h">Layers</h2>
+
+    <div class="layer">
+      <h3>Users <small>3 roles, cookie session</small></h3>
+      <div class="chips">
+        <div class="chip live"><b>Customer</b><span>Signs up, checks availability, books, pays deposit online, views own rentals</span></div>
+        <div class="chip live"><b>Staff</b><span>Books for walk-ins, records counter payments, releases and checks in gear</span></div>
+        <div class="chip live"><b>Owner</b><span>Everything staff can do, plus catalog, people and utilization report</span></div>
+      </div>
+    </div>
+    <div class="connector"><b>HTTPS</b> browser</div>
+
+    <div class="layer">
+      <h3>Hosting and delivery <small>free tier</small></h3>
+      <div class="chips">
+        <div class="chip planned"><b>Render free web service</b><span><code>npm start</code>, <code>render.yaml</code>; sleeps after 15 min idle. Switch to Live once the group deploys.</span></div>
+        <div class="chip live"><b>Auto-seed on empty DB</b><span><code>src/server.js</code> reloads sample data when the free disk is wiped</span></div>
+        <div class="chip live"><b>Google Fonts</b><span>Barlow and Barlow Condensed</span></div>
+      </div>
+    </div>
+    <div class="connector"><b>HTML · CSS · ES modules</b> static files from <code>public/</code></div>
+
+    <div class="layer">
+      <h3>Frontend <small>vanilla JS, hash router</small></h3>
+      <div class="chips">
+        <div class="chip live"><b>Sign in / Create account</b><span><code>index.html</code>, <code>js/login.js</code></span></div>
+        <div class="chip live"><b>Dashboard</b><span>"On the road" booking timeline, going out, due back</span></div>
+        <div class="chip live"><b>Equipment catalog</b><span>Date-range availability check; owner/staff CRUD</span></div>
+        <div class="chip live"><b>Booking form</b><span>Live quote with holiday surcharge and deposit</span></div>
+        <div class="chip live"><b>Rental detail</b><span>Payments, release, return checklist</span></div>
+        <div class="chip live"><b>Payments, People, Utilization report</b><span>CSV download</span></div>
+        <div class="chip sim"><b>Demo checkout page</b><span><code>pay-simulator.html</code> when no Xendit key is set</span></div>
+        <div class="chip live"><b>Tailwind CSS v4</b><span>Built to <code>public/css/app.css</code></span></div>
+      </div>
+    </div>
+    <div class="connector"><b>fetch · JSON</b> REST calls to <code>/api/*</code> with an HttpOnly session cookie</div>
+
+    <div class="layer">
+      <h3>Backend <small>Express 5 on Node.js 22+</small></h3>
+      <div class="chips">
+        <div class="chip live"><b>Middleware</b><span>helmet, cors, <code>express.json</code>, custom <code>requestLogger</code>, <code>attachUser</code>, <code>requireRole</code>, <code>errorHandler</code></span></div>
+        <div class="chip live"><b>Routes</b><span>auth, users, equipment, rentals, payments, reports, holidays</span></div>
+        <div class="chip live"><b>Controllers</b><span>Validate input, check ownership, shape JSON responses</span></div>
+        <div class="chip live"><b>Services</b><span>availability, pricing, returns, reports, rentalService, auth (scrypt)</span></div>
+        <div class="chip live"><b>Event bus</b><span><code>EventEmitter</code>: rental:created, payment:received, rental:returned</span></div>
+        <div class="chip live"><b>Logs and exports</b><span><code>logs/access.log</code> via <code>fs.appendFile</code>; CSV in <code>exports/</code></span></div>
+      </div>
+    </div>
+    <div class="connector"><b>SQL</b> prepared statements, transactions</div>
+
+    <div class="layer">
+      <h3>Data <small>SQLite file <code>data/rental.db</code></small></h3>
+      <div class="chips">
+        <div class="chip live"><b>users</b><span>65 seeded: 20 owners, 20 staff, 25 customers</span></div>
+        <div class="chip live"><b>sessions</b><span>SHA-256 of the session token, expiry</span></div>
+        <div class="chip live"><b>equipment</b><span>24 items, quantity on hand, units out of service</span></div>
+        <div class="chip live"><b>rentals</b><span>40 seeded; status, totals, deposit, damage</span></div>
+        <div class="chip live"><b>rental_items</b><span>Item lines with the rate at booking time</span></div>
+        <div class="chip live"><b>payments</b><span>Deposit, balance, damage, refund; reference numbers</span></div>
+        <div class="chip live"><b>return_checks</b><span>Good / damaged / missing per line, charge</span></div>
+      </div>
+    </div>
+    <div class="connector"><b>HTTPS · JSON</b> outbound calls from the server only, 5 to 10 s timeouts</div>
+
+    <div class="layer">
+      <h3>External APIs and payment provider</h3>
+      <div class="chips">
+        <div class="chip live"><b>Nager.Date</b><span>PH public holidays, cached 12 h; holiday surcharge on quotes</span></div>
+        <div class="chip inactive"><b>Xendit (test mode)</b><span>Hosted invoice checkout + webhook with x-callback-token. Needs <code>XENDIT_SECRET_KEY</code>.</span></div>
+        <div class="chip sim"><b>Payment simulator</b><span>Used while Xendit is inactive; clearly labeled, no money moves</span></div>
+        <div class="chip inactive"><b>Resend email API</b><span>Booking and payment notices. Without a key, emails go to <code>logs/outbox.log</code>.</span></div>
+      </div>
+    </div>
+  </section>
+
+  <section aria-labelledby="pipe-h">
+    <h2 id="pipe-h">Build and deployment pipeline</h2>
+    <ol class="pipeline">
+      <li class="live">Local development<span><code>npm run dev</code> on http://localhost:3000 with <code>--watch</code></span></li>
+      <li class="live">Tests<span><code>npm test</code>: node:test, mocked external calls</span></li>
+      <li class="planned">GitHub<span>Feature branches, pull requests reviewed by a teammate</span></li>
+      <li class="planned">Render build<span><code>npm install</code>, env vars from <code>.env.example</code></span></li>
+      <li class="planned">Live URL<span><code>npm start</code>; empty DB is seeded automatically</span></li>
+    </ol>
+  </section>
+
+  <section aria-labelledby="flows-h">
+    <h2 id="flows-h">Key runtime flows</h2>
+    <div class="flows">
+      <article class="flow">
+        <h3>Booking equipment</h3>
+        <ol>
+          <li>Customer picks dates on the booking form; the page calls <code>GET /api/equipment/availability</code>.</li>
+          <li><code>availabilityFor()</code> loads overlapping reserved/released bookings and computes the busiest-day usage per item (<code>peakUsage()</code>).</li>
+          <li>Each quantity change calls <code>POST /api/rentals/quote</code>; the server asks Nager.Date for holidays (cached) and <code>quoteRental()</code> returns total and 30% deposit.</li>
+          <li>Customer presses <em>Reserve equipment</em>: <code>POST /api/rentals</code> validates the body (400 on bad input).</li>
+          <li>Inside one SQLite transaction, availability is checked again (409 if someone took the units) and the rental and item lines are inserted.</li>
+          <li>The controller emits <code>rental:created</code>; the email listener writes the notice; the API answers 201 with the rental.</li>
+        </ol>
+      </article>
+      <article class="flow">
+        <h3>Paying the deposit online</h3>
+        <ol>
+          <li>Customer presses <em>Pay deposit online</em>: <code>POST /api/rentals/:id/checkout</code>.</li>
+          <li>The server computes the amount from the database (never from the browser) and saves a <em>pending</em> payment with a <code>PAY-</code> reference.</li>
+          <li>Xendit mode: <code>createInvoice()</code> returns the hosted checkout URL and the browser is redirected there. Simulator mode: the demo checkout page opens.</li>
+          <li>Xendit calls <code>POST /api/payments/xendit/webhook</code>; the <code>x-callback-token</code> and the amount are checked before the payment is marked paid.</li>
+          <li>On the redirect back, the page calls <code>POST /api/payments/:id/verify</code>, which asks Xendit directly. The redirect alone is never trusted.</li>
+          <li>Once the deposit is paid, staff can release the equipment (<code>PATCH /api/rentals/:id/status</code>).</li>
+        </ol>
+      </article>
+      <article class="flow">
+        <h3>Checking equipment back in</h3>
+        <ol>
+          <li>Staff open a released rental and press <em>Check in equipment</em>.</li>
+          <li>For every line they count good, damaged and missing units; <code>POST /api/rentals/:id/return</code>.</li>
+          <li><code>assessReturnLine()</code> rejects counts that do not add up and charges 25% (damaged) or 100% (missing) of the replacement cost.</li>
+          <li>In one transaction the checklist rows are saved, damaged/missing units go out of service and the rental becomes <em>returned</em>.</li>
+          <li>The new balance (rent + damage − paid) is shown and can be paid at the counter.</li>
+        </ol>
+      </article>
+    </div>
+  </section>
+
+  <section aria-labelledby="status-h">
+    <h2 id="status-h">What is not built yet</h2>
+    <div class="scroll"><table>
+      <thead><tr><th>Item</th><th>Status</th><th>Note</th></tr></thead>
+      <tbody>
+        <tr><td>Deployment on Render and the GitHub repository</td><td class="planned"><span class="dot"></span> Planned</td><td>Config is ready (<code>render.yaml</code>); flip to Live after the first deploy.</td></tr>
+        <tr><td>Xendit test payments</td><td class="inactive"><span class="dot"></span> Inactive</td><td>Code and webhook are done; add the test keys to switch on. Until then the simulator is used.</td></tr>
+        <tr><td>Email notices through Resend</td><td class="inactive"><span class="dot"></span> Inactive</td><td>Written to <code>logs/outbox.log</code> until <code>RESEND_API_KEY</code> is set.</td></tr>
+        <tr><td>QR asset tags and scan-to-check-in</td><td class="planned"><span class="dot"></span> Planned</td><td>Per-unit tracking instead of per-item quantities.</td></tr>
+        <tr><td>SMS reminders a day before the return date</td><td class="planned"><span class="dot"></span> Planned</td><td></td></tr>
+        <tr><td>Hosted database (keeps data across redeploys)</td><td class="planned"><span class="dot"></span> Planned</td><td>Free-tier disk is wiped on redeploy; sample data reloads automatically.</td></tr>
+      </tbody>
+    </table></div>
+  </section>
+
+  <footer>
+    <p>Same page in the repository: <code>docs/architecture.html</code>. In the running system: <a href="/architecture">/architecture</a>.
+      Back to the <a href="/">app</a>.</p>
+  </footer>
+</main>
+</body>
+</html>
