@@ -91,3 +91,41 @@ export const field = ({ label, name, type = 'text', value = '', required = false
     <input class="input" id="f-${esc(name)}" name="${esc(name)}" type="${type}" value="${esc(value)}" ${required ? 'required' : ''} ${attrs}>
     ${hint ? `<p class="muted mt-1 text-xs">${esc(hint)}</p>` : ''}
   </div>`;
+
+export function paginationBar(pagination, buildHref) {
+  if (!pagination || pagination.total === 0) return '';
+  const { page, limit, total, totalPages, hasPrev, hasNext } = pagination;
+  const from = (page - 1) * limit + 1;
+  const to = Math.min(page * limit, total);
+  if (totalPages <= 1) return `<p class="muted mt-3 text-sm">Showing ${from}–${to} of ${total}</p>`;
+
+  const pages = [];
+  for (let p = 1; p <= totalPages; p++) {
+    if (p === 1 || p === totalPages || Math.abs(p - page) <= 1) pages.push(p);
+    else if (pages[pages.length - 1] !== '…') pages.push('…');
+  }
+
+  return `
+    <div class="mt-4 flex flex-wrap items-center justify-between gap-3">
+      <p class="muted text-sm">Showing ${from}–${to} of ${total} · Page ${page} of ${totalPages}</p>
+      <nav class="flex flex-wrap items-center gap-1" aria-label="Pagination">
+        ${
+          hasPrev
+            ? `<a class="btn-secondary btn-sm" href="${esc(buildHref(page - 1))}">Prev</a>`
+            : '<span class="btn-secondary btn-sm pointer-events-none opacity-40" aria-disabled="true">Prev</span>'
+        }
+        ${pages
+          .map((p) =>
+            p === '…'
+              ? '<span class="muted px-1.5 text-xs">…</span>'
+              : `<a class="btn-sm btn ${p === page ? 'bg-ink-800 text-white' : 'btn-secondary'}" href="${esc(buildHref(p))}" ${p === page ? 'aria-current="page"' : ''}>${p}</a>`,
+          )
+          .join('')}
+        ${
+          hasNext
+            ? `<a class="btn-secondary btn-sm" href="${esc(buildHref(page + 1))}">Next</a>`
+            : '<span class="btn-secondary btn-sm pointer-events-none opacity-40" aria-disabled="true">Next</span>'
+        }
+      </nav>
+    </div>`;
+}

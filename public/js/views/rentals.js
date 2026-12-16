@@ -1,5 +1,5 @@
 import { api } from '../api.js';
-import { emptyState, esc, fmtRange, peso, statusBadge } from '../ui.js';
+import { emptyState, esc, fmtRange, paginationBar, peso, statusBadge } from '../ui.js';
 
 const FILTERS = [
   ['', 'All'],
@@ -13,8 +13,12 @@ const FILTERS = [
 export async function render({ main, user, query }) {
   const status = query.status ?? '';
   const q = query.q ?? '';
-  const { rentals } = await api(`/rentals?${new URLSearchParams({ ...(status && { status }), ...(q && { q }) })}`);
+  const page = Math.max(1, Number(query.page) || 1);
+  const { rentals, pagination } = await api(
+    `/rentals?${new URLSearchParams({ ...(status && { status }), ...(q && { q }), page: String(page), limit: '10' })}`,
+  );
   const staff = user.role !== 'customer';
+  const pageHref = (p) => `#/rentals?${new URLSearchParams({ ...(status && { status }), ...(q && { q }), page: String(p) })}`;
 
   const filterLinks = FILTERS.map(([value, label]) => {
     const params = new URLSearchParams({ ...(value && { status: value }), ...(q && { q }) });
@@ -23,14 +27,15 @@ export async function render({ main, user, query }) {
 
   const rows = rentals
     .map((r) => {
-      const balance = Math.max(0, r.total + r.damage_total - r.amount_paid);
+      const grandTotal = r.total + r.damage_total + (r.penalty_total ?? 0);
+      const balance = Math.max(0, grandTotal - r.amount_paid);
       return `<tr>
         <td><a class="font-semibold hover:underline" href="#/rentals/${r.id}">${esc(r.event_name)}</a>
           <p class="muted text-xs">${esc(r.code)} · ${r.units} units</p></td>
         ${staff ? `<td>${esc(r.customer_name)}</td>` : ''}
         <td class="whitespace-nowrap">${esc(fmtRange(r.start_date, r.end_date))}</td>
-        <td>${statusBadge(r)}</td>
-        <td class="text-right whitespace-nowrap">${peso(r.total + r.damage_total)}</td>
+        <td>${statusBadge(r)}${r.penalty_total > 0 ? `<p class="mt-0.5 text-xs text-stop">${r.late_days}d late (+${peso(r.penalty_total)})</p>` : ''}</td>
+        <td class="text-right whitespace-nowrap">${peso(grandTotal)}</td>
         <td class="text-right whitespace-nowrap ${balance > 0 && r.status !== 'cancelled' ? 'font-semibold' : 'muted'}">${r.status === 'cancelled' ? '—' : peso(balance)}</td>
       </tr>`;
     })
@@ -56,7 +61,7 @@ export async function render({ main, user, query }) {
             <thead><tr><th>Event</th>${staff ? '<th>Customer</th>' : ''}<th>Dates</th><th>Status</th>
               <th class="text-right">Total</th><th class="text-right">Balance</th></tr></thead>
             <tbody>${rows}</tbody></table></div>
-           <p class="muted mt-2 text-sm">${rentals.length} rental${rentals.length === 1 ? '' : 's'}</p>`
+           ${paginationBar(pagination, pageHref)}`
     }`;
 
   main.querySelector('[data-search]').addEventListener('submit', (event) => {

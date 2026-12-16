@@ -1,16 +1,18 @@
 import { api } from '../api.js';
-import { emptyState, esc, fmtDate, paymentBadge, peso } from '../ui.js';
+import { emptyState, esc, fmtDate, paginationBar, paymentBadge, peso } from '../ui.js';
 
 const METHOD_LABEL = { cash: 'Cash', gcash: 'GCash', bank: 'Bank', xendit: 'Xendit (test)', simulated: 'Simulated' };
 
 export async function render({ main, user, query }) {
   const status = query.status ?? '';
-  const [{ payments }, online] = await Promise.all([
-    api(`/payments${status ? `?status=${encodeURIComponent(status)}` : ''}`),
+  const page = Math.max(1, Number(query.page) || 1);
+  const [{ payments, netCollected, pagination }, online] = await Promise.all([
+    api(`/payments?${new URLSearchParams({ ...(status && { status }), page: String(page), limit: '12' })}`),
     api('/payments/online/status'),
   ]);
   const staff = user.role !== 'customer';
-  const total = payments.filter((p) => p.status === 'paid').reduce((sum, p) => sum + (p.kind === 'refund' ? -p.amount : p.amount), 0);
+  const total = netCollected ?? payments.filter((p) => p.status === 'paid').reduce((sum, p) => sum + (p.kind === 'refund' ? -p.amount : p.amount), 0);
+  const pageHref = (p) => `#/payments?${new URLSearchParams({ ...(status && { status }), page: String(p) })}`;
 
   const modeText = {
     'xendit-test': 'Online payments: Xendit test mode is on.',
@@ -41,6 +43,7 @@ export async function render({ main, user, query }) {
                 <td class="font-mono text-xs">${esc(p.reference)}</td><td>${paymentBadge(p.status)}</td>
                 <td class="text-right whitespace-nowrap">${p.kind === 'refund' ? '−' : ''}${peso(p.amount)}</td></tr>`,
               )
-              .join('')}</tbody></table></div>`
+              .join('')}</tbody></table></div>
+              ${paginationBar(pagination, pageHref)}`
     }`;
 }

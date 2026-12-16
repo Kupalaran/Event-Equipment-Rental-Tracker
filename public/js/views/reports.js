@@ -17,6 +17,7 @@ export async function render({ main, query }) {
       <div><label class="field-label" for="r-from">From</label><input class="input" type="date" id="r-from" name="from" value="${esc(from)}" required></div>
       <div><label class="field-label" for="r-to">To</label><input class="input" type="date" id="r-to" name="to" value="${esc(to)}" required></div>
       <button class="btn-primary">Update report</button>
+      <a class="btn-secondary" href="/api/reports/utilization?${new URLSearchParams({ from, to, format: 'xlsx' })}" download>Download Excel (.xlsx)</a>
       <a class="btn-secondary" href="/api/reports/utilization?${new URLSearchParams({ from, to, format: 'csv' })}" download>Download CSV</a>
     </form>
 
