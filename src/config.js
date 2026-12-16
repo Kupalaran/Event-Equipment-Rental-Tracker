@@ -58,7 +58,18 @@ export const RULES = Object.freeze({
   DEPOSIT_RATE: 0.3, // 30% of the rental total must be paid before equipment is released
   HOLIDAY_SURCHARGE_RATE: 0.1, // +10% on every rental day that is a PH public holiday
   DAMAGE_FEE_RATE: 0.25, // damaged unit = 25% of replacement cost (repair fee)
+  LATE_PENALTY_PER_DAY: 100, // PHP 100 penalty for every day past the return date
   MAX_RENTAL_DAYS: 30,
   MAX_ADVANCE_DAYS: 365,
   SESSION_HOURS: 12,
 });
+
+export const VALID_ID_TYPES = Object.freeze([
+  'PhilSys National ID',
+  "Driver's License",
+  'Passport',
+  'UMID',
+  'Postal ID',
+  'Student ID',
+  "Voter's ID",
+]);

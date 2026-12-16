@@ -1,9 +1,10 @@
-import { config, RULES } from '../config.js';
+import { config, RULES, VALID_ID_TYPES } from '../config.js';
 import { createSessionToken, hashPassword, verifyPassword } from '../services/auth.js';
 import { createSession, createUser, deleteSession, findUserByEmail, findUserById } from '../models/users.js';
 import { SESSION_COOKIE } from '../middleware/auth.js';
-import { conflict, unauthorized } from '../utils/httpError.js';
-import { requireEmail, requirePassword, requirePhone, requireString } from '../utils/validate.js';
+import { badRequest, conflict, unauthorized } from '../utils/httpError.js';
+import { randomCode } from '../utils/codes.js';
+import { requireAccepted, requireEmail, requireOneOf, requirePassword, requirePhone, requireString } from '../utils/validate.js';
 
 function startSession(res, userId) {
   const { token, tokenHash } = createSessionToken();
@@ -23,10 +24,24 @@ export async function register(req, res) {
   const name = requireString(req.body?.name, 'Name', { min: 2, max: 80 });
   const email = requireEmail(req.body?.email);
   const phone = requirePhone(req.body?.phone);
+  const idType = requireOneOf(req.body?.idType, VALID_ID_TYPES, 'Valid ID type');
+  const idNumber = requireString(req.body?.idNumber, 'ID number', { min: 4, max: 40 }).toUpperCase();
+  if (!/^[A-Z0-9\-\s]+$/.test(idNumber)) throw badRequest('ID number may only contain letters, numbers, spaces and dashes');
+  requireAccepted(req.body?.termsAccepted, 'You must read and agree to the Terms and Agreement Policy');
   const password = requirePassword(req.body?.password);
 
   if (findUserByEmail(email)) throw conflict('An account with that email already exists');
-  const user = createUser({ name, email, phone, role: 'customer', passwordHash: await hashPassword(password) });
+  const user = createUser({
+    userCode: randomCode('USR'),
+    name,
+    email,
+    phone,
+    idType,
+    idNumber,
+    termsAcceptedAt: new Date().toISOString(),
+    role: 'customer',
+    passwordHash: await hashPassword(password),
+  });
   startSession(res, user.id);
   res.status(201).json({ user });
 }
