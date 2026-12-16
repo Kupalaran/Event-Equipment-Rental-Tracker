@@ -1,5 +1,6 @@
-import { transaction } from '../db/index.js';
+import { getDb, transaction } from '../db/index.js';
 import { activeBookings, addUnavailable, findEquipmentByIds } from '../models/equipment.js';
+import { assignUnitsForRental, releaseUnitsFromRental } from '../models/equipmentUnits.js';
 import {
   findRentalById,
   insertRental,
@@ -8,11 +9,12 @@ import {
   listReturnChecks,
   replaceRental,
   setDamageTotal,
+  setPenalty,
   setRentalStatus,
 } from '../models/rentals.js';
 import { listRentalPayments } from '../models/payments.js';
 import { availableQuantity, findShortages, mergeItemLines, validateRentalPeriod } from './availability.js';
-import { computeBalance, nextAmountDue, quoteRental } from './pricing.js';
+import { computeBalance, computeLatePenalty, nextAmountDue, quoteRental } from './pricing.js';
 import { assessReturnLine, summarizeReturn } from './returns.js';
 import { getHolidaysInRange } from './holidays.js';
 import { badRequest, conflict, notFound } from '../utils/httpError.js';
@@ -171,17 +173,33 @@ export function getRentalDetail(rentalId) {
   const rental = findRentalById(rentalId);
   if (!rental) return null;
   const payments = listRentalPayments(rentalId);
+  const today = todayISO();
+  const liveLate = rental.status === 'released' ? computeLatePenalty(rental.end_date, today) : null;
+  const lateDays = rental.status === 'released' ? liveLate.lateDays : rental.late_days ?? 0;
+  const penaltyTotal = rental.status === 'released' ? liveLate.penaltyTotal : rental.penalty_total ?? 0;
+
   const balance = computeBalance({
     total: rental.total,
     damageTotal: rental.damage_total,
+    penaltyTotal,
     depositRequired: rental.deposit_required,
     payments,
   });
-  const today = todayISO();
+  const trackedUnits = getDb()
+    .prepare(
+      `SELECT u.id, u.equipment_id, u.unit_code, u.sticker_code, u.gps_tracker_id, u.gps_status, u.gps_last_location, u.status, e.name AS equipment_name
+       FROM equipment_units u JOIN equipment e ON e.id = u.equipment_id
+       WHERE u.rental_id = ? ORDER BY u.unit_code`,
+    )
+    .all(rentalId);
+
   return {
     ...rental,
+    late_days: lateDays,
+    penalty_total: penaltyTotal,
     overdue: rental.status === 'released' && rental.end_date < today,
     items: listRentalItems(rentalId),
+    trackedUnits,
     payments,
     returnChecks: listReturnChecks(rentalId),
     balance,
@@ -200,17 +218,20 @@ export function changeStatus(rentalId, nextStatus) {
   if (nextStatus === 'released' && !rental.balance.depositPaid) {
     throw conflict(`Collect the deposit first: ${rental.balance.depositRemaining.toFixed(2)} still due`);
   }
-  setRentalStatus(rentalId, nextStatus);
+  transaction(() => {
+    setRentalStatus(rentalId, nextStatus);
+    if (nextStatus === 'released') assignUnitsForRental(rentalId, rental.items, rental.venue);
+  });
   return getRentalDetail(rentalId);
 }
 
 /**
  * Return checklist: every item line must be counted. Damaged/missing units are taken
- * out of service and their charges are added to the rental's balance.
+ * out of service and their charges (plus PHP 100/day late penalty if overdue) are added.
  *
  * @param {Array<{rentalItemId:number, returnedGood:number, damaged:number, missing:number, notes?:string}>} lines
  */
-export function checkInRental(rentalId, lines, checkedBy) {
+export function checkInRental(rentalId, lines, checkedBy, { returnDate = todayISO() } = {}) {
   const rental = getRentalDetail(rentalId);
   if (!rental) throw notFound('Rental not found');
   if (rental.status !== 'released') throw conflict(`Only released rentals can be checked in (this one is ${rental.status})`);
@@ -239,6 +260,7 @@ export function checkInRental(rentalId, lines, checkedBy) {
   if (linesByItem.size !== rental.items.length) throw badRequest('Checklist has lines that are not part of this rental');
 
   const summary = summarizeReturn(assessed);
+  const { lateDays, penaltyTotal } = computeLatePenalty(rental.end_date, returnDate);
   transaction(() => {
     for (const line of assessed) {
       insertReturnCheck({
@@ -256,7 +278,9 @@ export function checkInRental(rentalId, lines, checkedBy) {
       if (line.damaged + line.missing > 0) addUnavailable(line.item.equipment_id, line.damaged + line.missing);
     }
     setDamageTotal(rentalId, summary.damageTotal);
+    setPenalty(rentalId, lateDays, penaltyTotal);
     setRentalStatus(rentalId, 'returned');
+    releaseUnitsFromRental(rentalId, assessed);
   });
-  return { rental: getRentalDetail(rentalId), summary };
+  return { rental: getRentalDetail(rentalId), summary: { ...summary, lateDays, penaltyTotal } };
 }

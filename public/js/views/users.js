@@ -1,7 +1,16 @@
 import { api } from '../api.js';
-import { confirmDialog, emptyState, esc, field, fmtDate, openDialog, toast } from '../ui.js';
+import { confirmDialog, emptyState, esc, field, fmtDate, openDialog, paginationBar, toast } from '../ui.js';
 
 const ROLE_LABEL = { owner: 'Owner', staff: 'Staff', customer: 'Customer' };
+const ID_TYPES = [
+  'PhilSys National ID',
+  "Driver's License",
+  'Passport',
+  'UMID',
+  'Postal ID',
+  'Student ID',
+  "Voter's ID",
+];
 
 function userForm(user, { canPickRole, isNew }) {
   return `
@@ -9,6 +18,12 @@ function userForm(user, { canPickRole, isNew }) {
     <div class="grid gap-4 sm:grid-cols-2">
       ${field({ label: 'Email', name: 'email', type: 'email', value: user.email, required: true })}
       ${field({ label: 'Mobile number', name: 'phone', type: 'tel', value: user.phone ?? '' })}
+    </div>
+    <div class="grid gap-4 sm:grid-cols-2">
+      <div><label class="field-label" for="f-idType">Valid ID type</label><select class="input" id="f-idType" name="idType">
+        <option value="">None / optional</option>
+        ${ID_TYPES.map((t) => `<option value="${esc(t)}" ${user.id_type === t ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></div>
+      ${field({ label: 'ID number', name: 'idNumber', value: user.id_number ?? '', attrs: 'maxlength="40" placeholder="e.g. PSN-1234-5678"' })}
     </div>
     ${
       canPickRole
@@ -31,7 +46,11 @@ export async function render(ctx) {
   const owner = user.role === 'owner';
   const role = owner ? (query.role ?? '') : 'customer';
   const q = query.q ?? '';
-  const { users } = await api(`/users?${new URLSearchParams({ ...(role && { role }), ...(q && { q }) })}`);
+  const page = Math.max(1, Number(query.page) || 1);
+  const { users, pagination } = await api(
+    `/users?${new URLSearchParams({ ...(role && { role }), ...(q && { q }), page: String(page), limit: '12' })}`,
+  );
+  const pageHref = (p) => `#/users?${new URLSearchParams({ ...(owner && role && { role }), ...(q && { q }), page: String(p) })}`;
 
   main.innerHTML = `
     <div class="flex flex-wrap items-end justify-between gap-3">
@@ -51,15 +70,17 @@ export async function render(ctx) {
     ${
       users.length === 0
         ? `<div class="mt-4">${emptyState('Nobody matches this search.')}</div>`
-        : `<div class="panel mt-4 overflow-x-auto"><table class="table"><thead><tr><th>Name</th><th>Contact</th><th>Role</th><th class="text-right">Rentals</th><th>Since</th>${owner ? '<th></th>' : ''}</tr></thead><tbody>
+        : `<div class="panel mt-4 overflow-x-auto"><table class="table"><thead><tr><th>Name / Unique ID</th><th>Contact</th><th>Valid ID</th><th>Role</th><th class="text-right">Rentals</th><th>Since</th>${owner ? '<th></th>' : ''}</tr></thead><tbody>
           ${users
             .map(
-              (u) => `<tr><td class="font-semibold">${esc(u.name)}</td><td>${esc(u.email)}<p class="muted text-xs">${esc(u.phone ?? '')}</p></td>
+              (u) => `<tr><td><span class="font-semibold">${esc(u.name)}</span><p class="muted font-mono text-xs">${esc(u.user_code ?? `USR-${u.id}`)}</p></td>
+              <td>${esc(u.email)}<p class="muted text-xs">${esc(u.phone ?? '')}</p></td>
+              <td class="text-xs">${u.id_type ? `${esc(u.id_type)}<br><span class="muted font-mono">${esc(u.id_number ?? '')}</span>` : '<span class="muted">—</span>'}${u.terms_accepted_at ? ' <span class="badge badge-paid">Terms OK</span>' : ''}</td>
               <td>${ROLE_LABEL[u.role]}</td><td class="text-right">${u.role === 'customer' ? u.rental_count : '—'}</td><td class="whitespace-nowrap">${esc(fmtDate(u.created_at))}</td>
               ${owner ? `<td class="text-right whitespace-nowrap"><button class="btn-secondary btn-sm" data-edit="${u.id}">Edit</button>
                 ${u.id !== user.id ? `<button class="btn-danger btn-sm" data-delete="${u.id}">Delete</button>` : ''}</td>` : ''}</tr>`,
             )
-            .join('')}</tbody></table></div><p class="muted mt-2 text-sm">${users.length} ${users.length === 1 ? 'person' : 'people'}</p>`
+            .join('')}</tbody></table></div>${paginationBar(pagination, pageHref)}`
     }`;
 
   main.querySelector('[data-search]').addEventListener('submit', (event) => {

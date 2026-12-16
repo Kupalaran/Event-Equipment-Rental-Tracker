@@ -104,10 +104,10 @@
       <div class="chips">
         <div class="chip live"><b>Sign in / Create account</b><span><code>index.html</code>, <code>js/login.js</code></span></div>
         <div class="chip live"><b>Dashboard</b><span>"On the road" booking timeline, going out, due back</span></div>
-        <div class="chip live"><b>Equipment catalog</b><span>Date-range availability check; owner/staff CRUD</span></div>
+        <div class="chip live"><b>Equipment catalog &amp; Stickers / GPS</b><span>Date-range availability; unique IDs, printable stickers, mini GPS trackers</span></div>
         <div class="chip live"><b>Booking form</b><span>Live quote with holiday surcharge and deposit</span></div>
-        <div class="chip live"><b>Rental detail</b><span>Payments, release, return checklist</span></div>
-        <div class="chip live"><b>Payments, People, Utilization report</b><span>CSV download</span></div>
+        <div class="chip live"><b>Rental detail</b><span>Payments, release, return checklist &amp; ₱100/day late penalty</span></div>
+        <div class="chip live"><b>Payments, People, Utilization report</b><span>CSV &amp; formatted Excel (.xlsx) download</span></div>
         <div class="chip sim"><b>Demo checkout page</b><span><code>pay-simulator.html</code> when no Xendit key is set</span></div>
         <div class="chip live"><b>Tailwind CSS v4</b><span>Built to <code>public/css/app.css</code></span></div>
       </div>
@@ -133,6 +133,7 @@
         <div class="chip live"><b>users</b><span>65 seeded: 20 owners, 20 staff, 25 customers</span></div>
         <div class="chip live"><b>sessions</b><span>SHA-256 of the session token, expiry</span></div>
         <div class="chip live"><b>equipment</b><span>24 items, quantity on hand, units out of service</span></div>
+        <div class="chip live"><b>equipment_units</b><span>111 tracked units: unique IDs, stickers, mini GPS trackers</span></div>
         <div class="chip live"><b>rentals</b><span>40 seeded; status, totals, deposit, damage</span></div>
         <div class="chip live"><b>rental_items</b><span>Item lines with the rate at booking time</span></div>
         <div class="chip live"><b>payments</b><span>Deposit, balance, damage, refund; reference numbers</span></div>
@@ -209,7 +210,7 @@
         <tr><td>Deployment on Render and the GitHub repository</td><td class="planned"><span class="dot"></span> Planned</td><td>Config is ready (<code>render.yaml</code>); flip to Live after the first deploy.</td></tr>
         <tr><td>Xendit test payments</td><td class="inactive"><span class="dot"></span> Inactive</td><td>Code and webhook are done; add the test keys to switch on. Until then the simulator is used.</td></tr>
         <tr><td>Email notices through Resend</td><td class="inactive"><span class="dot"></span> Inactive</td><td>Written to <code>logs/outbox.log</code> until <code>RESEND_API_KEY</code> is set.</td></tr>
-        <tr><td>QR asset tags and scan-to-check-in</td><td class="planned"><span class="dot"></span> Planned</td><td>Per-unit tracking instead of per-item quantities.</td></tr>
+        <tr><td>QR asset tags &amp; mini GPS trackers</td><td class="live"><span class="dot"></span> Live</td><td>Implemented in <code>equipment_units</code> and <code>#/assets</code> with printable stickers and GPS tracking.</td></tr>
         <tr><td>SMS reminders a day before the return date</td><td class="planned"><span class="dot"></span> Planned</td><td></td></tr>
         <tr><td>Hosted database (keeps data across redeploys)</td><td class="planned"><span class="dot"></span> Planned</td><td>Free-tier disk is wiped on redeploy; sample data reloads automatically.</td></tr>
       </tbody>

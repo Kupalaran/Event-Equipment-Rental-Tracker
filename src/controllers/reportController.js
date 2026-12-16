@@ -5,7 +5,7 @@ import { listEquipment } from '../models/equipment.js';
 import { bookingsInPeriod, rentalStats } from '../models/rentals.js';
 import { paymentTotals } from '../models/payments.js';
 import { countUsersByRole } from '../models/users.js';
-import { toCSV, utilizationReport } from '../services/reports.js';
+import { toCSV, buildUtilizationWorkbook, utilizationReport } from '../services/reports.js';
 import { fetchPhHolidays } from '../services/holidays.js';
 import { badRequest, HttpError } from '../utils/httpError.js';
 import { addDays, daysInclusive, todayISO } from '../utils/dates.js';
@@ -37,6 +37,14 @@ export async function utilization(req, res) {
     from,
     to,
   });
+
+  if (req.query.format === 'xlsx') {
+    const buffer = await buildUtilizationWorkbook(report);
+    const fileName = `utilization_${from}_to_${to}.xlsx`;
+    res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    res.setHeader('Content-Disposition', `attachment; filename="${fileName}"`);
+    return res.send(buffer);
+  }
 
   if (req.query.format !== 'csv') return res.json({ report });
 

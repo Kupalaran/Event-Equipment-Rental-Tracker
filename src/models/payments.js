@@ -8,7 +8,7 @@ export const listRentalPayments = (rentalId) =>
     )
     .all(rentalId);
 
-export function listPayments({ customerId, status, method, limit = 500 } = {}) {
+export function listPayments({ customerId, status, method, limit = 500, offset = 0 } = {}) {
   const where = [];
   const params = [];
   if (customerId) {
@@ -26,8 +26,33 @@ export function listPayments({ customerId, status, method, limit = 500 } = {}) {
   const sql = `SELECT p.*, r.code AS rental_code, r.event_name, u.name AS customer_name
     FROM payments p JOIN rentals r ON r.id = p.rental_id JOIN users u ON u.id = r.customer_id
     ${where.length ? `WHERE ${where.join(' AND ')}` : ''}
-    ORDER BY p.created_at DESC, p.id DESC LIMIT ?`;
-  return getDb().prepare(sql).all(...params, limit);
+    ORDER BY p.created_at DESC, p.id DESC LIMIT ? OFFSET ?`;
+  return getDb().prepare(sql).all(...params, limit, offset);
+}
+
+export function summarizePayments({ customerId, status, method } = {}) {
+  const where = [];
+  const params = [];
+  if (customerId) {
+    where.push('r.customer_id = ?');
+    params.push(customerId);
+  }
+  if (status) {
+    where.push('p.status = ?');
+    params.push(status);
+  }
+  if (method) {
+    where.push('p.method = ?');
+    params.push(method);
+  }
+  return getDb()
+    .prepare(
+      `SELECT COUNT(*) AS total,
+         COALESCE(SUM(CASE WHEN p.status = 'paid' THEN (CASE WHEN p.kind = 'refund' THEN -p.amount ELSE p.amount END) ELSE 0 END), 0) AS netCollected
+       FROM payments p JOIN rentals r ON r.id = p.rental_id
+       ${where.length ? `WHERE ${where.join(' AND ')}` : ''}`,
+    )
+    .get(...params);
 }
 
 export const findPaymentById = (id) => getDb().prepare('SELECT * FROM payments WHERE id = ?').get(id);

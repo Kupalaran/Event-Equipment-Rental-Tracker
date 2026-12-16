@@ -1,6 +1,7 @@
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { toCSV, utilizationReport } from '../src/services/reports.js';
+import ExcelJS from 'exceljs';
+import { buildUtilizationWorkbook, toCSV, utilizationReport } from '../src/services/reports.js';
 
 const equipment = [
   { id: 1, sku: 'MIX', name: 'Mixer', category: 'Sound', quantity_total: 2 },
@@ -48,5 +49,26 @@ describe('toCSV', () => {
   test('boundary: no rows gives just the header; null becomes empty', () => {
     assert.equal(toCSV([], [{ key: 'a', label: 'A' }]), 'A\r\n');
     assert.equal(toCSV([{ a: null }], [{ key: 'a', label: 'A' }]), 'A\r\n\r\n');
+  });
+});
+
+describe('buildUtilizationWorkbook (Excel formatter)', () => {
+  test('builds a formatted two-sheet xlsx workbook with currency and percentage formats', async () => {
+    const report = utilizationReport({ equipment, bookings, from: '2026-11-30', to: '2026-12-09' });
+    const buffer = await buildUtilizationWorkbook(report);
+    assert.ok(Buffer.isBuffer(buffer));
+    assert.equal(buffer.subarray(0, 2).toString(), 'PK'); // XLSX zip signature
+
+    const wb = new ExcelJS.Workbook();
+    await wb.xlsx.load(buffer);
+    assert.deepEqual(
+      wb.worksheets.map((s) => s.name),
+      ['By Item', 'By Category'],
+    );
+    const itemSheet = wb.getWorksheet('By Item');
+    assert.match(String(itemSheet.getCell('A1').value), /Utilization Report/);
+    assert.equal(itemSheet.getCell('A5').value, 'MIX');
+    assert.equal(itemSheet.getCell('H5').numFmt, '0.0%');
+    assert.equal(itemSheet.getCell('I5').numFmt, '"₱"#,##0.00');
   });
 });

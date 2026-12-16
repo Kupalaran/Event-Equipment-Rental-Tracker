@@ -1,10 +1,12 @@
 import { isStaff } from '../middleware/auth.js';
-import { deleteRental, listRentals } from '../models/rentals.js';
+import { countRentals, deleteRental, listRentals } from '../models/rentals.js';
 import { findUserById } from '../models/users.js';
 import { rentalEvents } from '../services/events.js';
+import { computeLatePenalty } from '../services/pricing.js';
 import * as rentalService from '../services/rentalService.js';
 import { badRequest, conflict, forbidden, notFound } from '../utils/httpError.js';
 import { todayISO } from '../utils/dates.js';
+import { paginationMeta, parsePagination } from '../utils/paginate.js';
 import { requireDate, requireId, requireInt, requireOneOf, requireString } from '../utils/validate.js';
 
 const STATUSES = ['reserved', 'released', 'returned', 'cancelled', 'overdue'];
@@ -43,18 +45,34 @@ function loadRentalFor(user, id) {
   return rental;
 }
 
-/** GET /api/rentals?status=&q=&from=&to= */
+/** GET /api/rentals?status=&q=&from=&to=&page=&limit= */
 export function list(req, res) {
   const status = req.query.status ? requireOneOf(req.query.status, STATUSES, 'status') : undefined;
   const today = todayISO();
-  const rentals = listRentals({
+  const filter = {
     customerId: isStaff(req.user) ? undefined : req.user.id,
     status,
     q: req.query.q?.toString().trim() || undefined,
     from: req.query.from ? requireDate(req.query.from, 'from') : undefined,
     to: req.query.to ? requireDate(req.query.to, 'to') : undefined,
-  }).map((r) => ({ ...r, overdue: r.status === 'released' && r.end_date < today }));
-  res.json({ rentals });
+  };
+  const paging = parsePagination(req.query, { defaultLimit: 10 });
+  const total = paging.enabled ? countRentals(filter) : undefined;
+  const pagination = paging.enabled ? paginationMeta({ page: paging.page, limit: paging.limit, total }) : undefined;
+  const rows = listRentals({
+    ...filter,
+    ...(pagination && { limit: pagination.limit, offset: (pagination.page - 1) * pagination.limit }),
+  }).map((r) => {
+    const overdue = r.status === 'released' && r.end_date < today;
+    const live = overdue ? computeLatePenalty(r.end_date, today) : null;
+    return {
+      ...r,
+      overdue,
+      late_days: live ? live.lateDays : r.late_days ?? 0,
+      penalty_total: live ? live.penaltyTotal : r.penalty_total ?? 0,
+    };
+  });
+  res.json(pagination ? { rentals: rows, pagination } : { rentals: rows });
 }
 
 /** GET /api/rentals/:id */

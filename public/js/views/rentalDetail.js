@@ -4,7 +4,11 @@ import { confirmDialog, esc, fmtDate, fmtRange, openDialog, paymentBadge, peso, 
 const METHOD_LABEL = { cash: 'Cash', gcash: 'GCash', bank: 'Bank transfer', xendit: 'Xendit (test)', simulated: 'Simulated checkout' };
 
 function returnChecklist(rental) {
-  return `<p class="muted text-sm">Count every unit. Damaged units are charged 25% of the replacement cost; missing units are charged in full.</p>
+  const lateNotice =
+    rental.late_days > 0
+      ? `<p class="notice mb-3"><strong>Late return (${rental.late_days} day${rental.late_days === 1 ? '' : 's'} overdue):</strong> A ₱100/day penalty (<strong>${peso(rental.penalty_total)}</strong>) will be added on check-in.</p>`
+      : '';
+  return `${lateNotice}<p class="muted text-sm">Count every unit. Damaged units are charged 25% of the replacement cost; missing units are charged in full.</p>
     <div class="max-h-[50vh] space-y-3 overflow-y-auto">
     ${rental.items
       .map(
@@ -97,6 +101,23 @@ export async function render(ctx) {
             .join('')}</tbody></table>
         </section>
 
+        ${
+          rental.trackedUnits?.length
+            ? `<section class="panel overflow-x-auto" aria-labelledby="units-h">
+                <h2 id="units-h" class="px-4 pt-4 text-2xl">Assigned stickers &amp; mini GPS trackers</h2>
+                <table class="table mt-2"><thead><tr><th>Item</th><th>Unique ID</th><th>Sticker</th><th>Mini GPS Tracker</th><th>Location</th></tr></thead><tbody>
+                ${rental.trackedUnits
+                  .map(
+                    (u) => `<tr><td>${esc(u.equipment_name)}</td><td class="font-mono text-xs">${esc(u.unit_code)}</td>
+                      <td class="font-mono text-xs">${esc(u.sticker_code)}</td>
+                      <td>${u.gps_tracker_id ? `<span class="font-mono text-xs">${esc(u.gps_tracker_id)}</span> <span class="badge badge-${u.gps_status === 'active' ? 'reserved' : 'cancelled'}">${esc(u.gps_status)}</span>` : '<span class="muted text-xs">None</span>'}</td>
+                      <td class="text-xs">${esc(u.gps_last_location ?? '—')}</td></tr>`,
+                  )
+                  .join('')}</tbody></table>
+              </section>`
+            : ''
+        }
+
         <section class="panel overflow-x-auto" aria-labelledby="pay-h">
           <h2 id="pay-h" class="px-4 pt-4 text-2xl">Payments</h2>
           ${
@@ -121,6 +142,7 @@ export async function render(ctx) {
             <div class="flex justify-between"><dt>Rental (${rental.days} days)</dt><dd>${peso(rental.subtotal)}</dd></div>
             ${rental.holiday_surcharge ? `<div class="flex justify-between"><dt>Holiday surcharge</dt><dd>${peso(rental.holiday_surcharge)}</dd></div>` : ''}
             ${rental.damage_total ? `<div class="flex justify-between text-stop"><dt>Damage and missing</dt><dd>${peso(rental.damage_total)}</dd></div>` : ''}
+            ${rental.penalty_total ? `<div class="flex justify-between text-stop"><dt>Late penalty (${rental.late_days}d × ₱100)</dt><dd>${peso(rental.penalty_total)}</dd></div>` : ''}
             <div class="flex justify-between border-t border-alu-200 pt-1.5 font-semibold dark:border-ink-700"><dt>Amount due</dt><dd>${peso(b.amountDue)}</dd></div>
             <div class="flex justify-between"><dt>Paid</dt><dd>${peso(b.paid)}</dd></div>
             <div class="flex justify-between font-cond text-2xl font-semibold"><dt>Balance</dt><dd>${peso(b.balance)}</dd></div>
@@ -131,7 +153,7 @@ export async function render(ctx) {
         </section>
         <section class="panel p-4 text-sm" aria-labelledby="cust-h">
           <h2 id="cust-h" class="text-xl">Customer</h2>
-          <p class="mt-1 font-semibold">${esc(rental.customer_name)}</p>
+          <p class="mt-1 font-semibold">${esc(rental.customer_name)} ${rental.customer_code ? `<span class="muted font-mono text-xs">${esc(rental.customer_code)}</span>` : ''}</p>
           <p class="muted">${esc(rental.customer_email)}<br>${esc(rental.customer_phone ?? '')}</p>
           ${rental.notes ? `<h3 class="mt-3 text-base">Notes</h3><p>${esc(rental.notes)}</p>` : ''}
           <p class="muted mt-3 text-xs">Booked ${esc(fmtDate(rental.created_at))}${rental.released_at ? ` · released ${esc(fmtDate(rental.released_at))}` : ''}${rental.returned_at ? ` · returned ${esc(fmtDate(rental.returned_at))}` : ''}</p>
@@ -161,7 +183,7 @@ export async function render(ctx) {
         <div class="grid gap-4 sm:grid-cols-2">
           <div><label class="field-label" for="p-kind">Type</label><select class="input" id="p-kind" name="kind">
             ${!b.depositPaid ? '<option value="deposit">Deposit</option>' : ''}<option value="balance">Balance</option>
-            ${rental.damage_total ? '<option value="damage">Damage charge</option>' : ''}${b.paid > 0 ? '<option value="refund">Refund to customer</option>' : ''}</select></div>
+            ${rental.damage_total ? '<option value="damage">Damage charge</option>' : ''}${rental.penalty_total ? '<option value="penalty">Late penalty</option>' : ''}${b.paid > 0 ? '<option value="refund">Refund to customer</option>' : ''}</select></div>
           <div><label class="field-label" for="p-method">Method</label><select class="input" id="p-method" name="method">
             <option value="cash">Cash</option><option value="gcash">GCash</option><option value="bank">Bank transfer</option></select></div>
           <div><label class="field-label" for="p-amount">Amount (PHP)</label><input class="input" id="p-amount" name="amount" type="number" min="0.01" step="0.01" required value="${(b.depositPaid ? b.balance : b.depositRemaining) || ''}"></div>

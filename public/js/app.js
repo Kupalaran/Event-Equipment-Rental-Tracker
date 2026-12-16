@@ -2,6 +2,7 @@ import { api } from './api.js';
 import { errorState, esc, loading, toast } from './ui.js';
 import * as dashboard from './views/dashboard.js';
 import * as catalog from './views/catalog.js';
+import * as assets from './views/assets.js';
 import * as rentals from './views/rentals.js';
 import * as rentalDetail from './views/rentalDetail.js';
 import * as bookingForm from './views/bookingForm.js';
@@ -16,6 +17,7 @@ let currentUser = null;
 const ROUTES = [
   { path: /^\/$/, view: dashboard, nav: 'Dashboard', href: '#/' },
   { path: /^\/catalog$/, view: catalog, nav: 'Equipment', href: '#/catalog' },
+  { path: /^\/assets$/, view: assets, nav: 'Stickers & GPS', href: '#/assets', roles: ['owner', 'staff'] },
   { path: /^\/rentals$/, view: rentals, nav: 'Rentals', href: '#/rentals' },
   { path: /^\/rentals\/new$/, view: bookingForm, nav: 'New booking', href: '#/rentals/new' },
   { path: /^\/rentals\/(\d+)\/edit$/, view: bookingForm },

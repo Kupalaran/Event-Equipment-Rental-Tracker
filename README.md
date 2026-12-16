@@ -54,7 +54,7 @@ Other features: email notices on booking, payment and return (Resend, or `logs/o
 | Framework | Express 5 |
 | Database | SQLite through Node's built-in `node:sqlite` module (no native build step) |
 | Frontend | HTML, vanilla JavaScript modules, Tailwind CSS v4 (built to `public/css/app.css`), Google Fonts (Barlow) |
-| npm packages | `express`, `helmet`, `cors` (dependencies); `tailwindcss`, `@tailwindcss/cli` (devDependencies) |
+| npm packages | `express`, `helmet`, `cors`, `exceljs` (dependencies); `tailwindcss`, `@tailwindcss/cli` (devDependencies) |
 | Testing | Node.js built-in test runner (`node:test`, `node:assert`), `mock.method()` for external calls |
 | External APIs | Nager.Date (holidays), Xendit test mode (payments), Resend (email) |
 | Hosting | Render free web service (`render.yaml`) |
@@ -128,39 +128,44 @@ All endpoints are under `/api`, take and return JSON, and use one error format: 
 | Method | Path | Description | Request body | Sample response | Role |
 | --- | --- | --- | --- | --- | --- |
 | GET | `/api/health` | Health check | – | `200 {"status":"ok"}` | public |
-| POST | `/api/auth/register` | Customer sign-up (starts a session) | `{name, email, phone?, password}` | `201 {"user":{…,"role":"customer"}}` · `409` email taken · `400` | public |
+| POST | `/api/auth/register` | Customer sign-up with valid ID, unique `USR-` code & terms policy | `{name, email, phone?, idType, idNumber, termsAccepted, password}` | `201 {"user":{…,"user_code":"USR-…","role":"customer"}}` · `409` email taken · `400` | public |
 | POST | `/api/auth/login` | Sign in | `{email, password}` | `200 {"user":{…}}` · `401 {"error":"Incorrect email or password"}` | public |
 | POST | `/api/auth/logout` | Sign out | – | `204` | any |
 | GET | `/api/auth/me` | Current user | – | `200 {"user":{id,name,email,role}}` · `401` | signed in |
-| GET | `/api/users?role=&q=` | List people (staff see customers only) | – | `200 {"users":[…]}` | owner, staff |
+| GET | `/api/users?role=&q=&page=&limit=` | List people (staff see customers only), optional pagination | – | `200 {"users":[…],"pagination":{…}}` | owner, staff |
 | GET | `/api/users/:id` | One person | – | `200 {"user":{…}}` · `404` | owner, staff |
 | POST | `/api/users` | Create account (staff: customers only) | `{name, email, phone?, role, password}` | `201 {"user":{…}}` · `400` · `409` | owner, staff |
 | PUT | `/api/users/:id` | Update account (blank password keeps it) | `{name, email, phone?, role, password?}` | `200 {"user":{…}}` | owner |
 | DELETE | `/api/users/:id` | Delete account without rental history | – | `204` · `409` | owner |
-| GET | `/api/equipment?q=&category=&includeInactive=1` | Catalog + categories | – | `200 {"equipment":[…],"categories":[…]}` | signed in |
+| GET | `/api/equipment?q=&category=&includeInactive=1&page=&limit=` | Catalog + categories, optional pagination | – | `200 {"equipment":[…],"categories":[…],"pagination":{…}}` | signed in |
 | GET | `/api/equipment/availability?start=&end=&excludeRentalId=` | Free units per item for a date range | – | `200 {"equipment":[{…,"available":3}]}` · `400` | signed in |
+| GET | `/api/equipment/units?q=&gpsOnly=1&status=&page=&limit=` | List tracked asset units, stickers & mini GPS trackers | – | `200 {"units":[…],"stats":{…},"pagination":{…}}` | owner, staff |
+| GET | `/api/equipment/:id/units` | Tracked units for one equipment item | – | `200 {"equipment":{…},"units":[…]}` | signed in |
+| POST | `/api/equipment/:id/units` | Add unit with unique ID, sticker & optional mini GPS | `{unitCode?, stickerCode?, gpsTrackerId?, gpsLastLocation?}` | `201 {"unit":{…}}` | owner, staff |
+| PATCH | `/api/equipment/units/:unitId` | Update unit status, sticker, or mini GPS ping | `{gpsTrackerId?, gpsStatus?, gpsLastLocation?, gpsLat?, gpsLng?, status?}` | `200 {"unit":{…}}` | owner, staff |
+| DELETE | `/api/equipment/units/:unitId` | Remove an unrented unit tag | – | `204` · `409` | owner |
 | GET | `/api/equipment/:id` | One item | – | `200 {"equipment":{…}}` · `404` | signed in |
 | POST | `/api/equipment` | Add item | `{sku, name, category, description?, dailyRate, replacementCost, quantityTotal, quantityUnavailable?, active?}` | `201 {"equipment":{…}}` · `400` · `409` SKU taken | owner, staff |
 | PUT | `/api/equipment/:id` | Update item | same as POST | `200 {"equipment":{…}}` · `404` | owner, staff |
 | DELETE | `/api/equipment/:id` | Delete an item never rented | – | `204` · `409` (mark inactive instead) | owner |
-| GET | `/api/rentals?status=&q=&from=&to=` | Rentals (customers: own only); `status=overdue` supported | – | `200 {"rentals":[…]}` | signed in |
+| GET | `/api/rentals?status=&q=&from=&to=&page=&limit=` | Rentals (customers: own only); `status=overdue` supported | – | `200 {"rentals":[…],"pagination":{…}}` | signed in |
 | POST | `/api/rentals/quote` | Price preview, nothing saved | `{eventName, venue, startDate, endDate, items:[{equipmentId, quantity}]}` | `200 {"quote":{days,subtotal,holidaySurcharge,total,depositRequired,…}}` | signed in |
 | POST | `/api/rentals` | Book equipment | `{customerId (staff only), eventName, venue, startDate, endDate, notes?, items:[…]}` | `201 {"rental":{…},"holidayCheck":"ok"}` · `400` · `404` item · `409 {"error":"Not enough …","details":{"shortages":[…]}}` | signed in |
 | GET | `/api/rentals/:id` | Rental with items, payments, return checks, balance | – | `200 {"rental":{…,"balance":{…}}}` · `404` | owner of rental, staff |
 | PUT | `/api/rentals/:id` | Edit a reserved booking | same as POST (without customerId) | `200 {"rental":{…}}` · `409` not reserved | owner of rental, staff |
 | PATCH | `/api/rentals/:id/status` | Release or cancel | `{"status":"released" \| "cancelled"}` | `200 {"rental":{…}}` · `409 {"error":"Collect the deposit first: …"}` | staff (customers: cancel unpaid) |
-| POST | `/api/rentals/:id/return` | Return checklist | `{lines:[{rentalItemId, returnedGood, damaged, missing, notes?}]}` | `200 {"rental":{…},"summary":{"damageTotal":17500,…}}` · `400` count mismatch | owner, staff |
+| POST | `/api/rentals/:id/return` | Return checklist (auto-computes ₱100/day late penalty if overdue) | `{lines:[{rentalItemId, returnedGood, damaged, missing, notes?}]}` | `200 {"rental":{…},"summary":{"damageTotal":17500,"lateDays":0,"penaltyTotal":0,…}}` · `400` count mismatch | owner, staff |
 | DELETE | `/api/rentals/:id` | Delete a reserved/cancelled rental without payments | – | `204` · `409` | owner |
-| POST | `/api/rentals/:id/payments` | Record a counter payment or refund | `{kind: deposit\|balance\|damage\|refund, method: cash\|gcash\|bank, amount, reference?}` | `201 {"payment":{…},"rental":{…}}` · `400` | owner, staff |
+| POST | `/api/rentals/:id/payments` | Record a counter payment or refund | `{kind: deposit\|balance\|damage\|penalty\|refund, method: cash\|gcash\|bank, amount, reference?}` | `201 {"payment":{…},"rental":{…}}` · `400` | owner, staff |
 | POST | `/api/rentals/:id/checkout` | Start online payment of what is due next | – | `201 {"checkoutUrl":"…","mode":"xendit-test"\|"simulated"}` · `409` nothing due · `502` | owner of rental, staff |
-| GET | `/api/payments?status=&method=` | Payments (customers: own only) | – | `200 {"payments":[…]}` | signed in |
+| GET | `/api/payments?status=&method=&page=&limit=` | Payments (customers: own only), optional pagination | – | `200 {"payments":[…],"netCollected":…,"pagination":{…}}` | signed in |
 | GET | `/api/payments/online/status` | Online payment mode | – | `200 {"mode":"simulated","provider":"Xendit","testMode":true}` | signed in |
 | GET | `/api/payments/:id` | One payment | – | `200 {"payment":{…},"rental":{…}}` | owner of rental, staff |
 | POST | `/api/payments/:id/verify` | Ask Xendit if a pending invoice is paid | – | `200 {"payment":{"status":"paid",…}}` · `502` | owner of rental, staff |
 | POST | `/api/payments/:id/simulate` | Demo checkout result (only when no Xendit key) | `{"outcome":"paid"\|"failed"}` | `200 {"payment":{…}}` · `409` simulator off | owner of rental, staff |
 | POST | `/api/payments/xendit/webhook` | Xendit invoice callback (`x-callback-token` header checked) | Xendit invoice JSON `{id, external_id, status, amount}` | `200 {"received":true,"status":"paid"}` · `401` bad token | Xendit |
 | GET | `/api/reports/summary` | Dashboard counters | – | `200 {"rentals":{…},"payments":{…},"users":{…}}` | owner, staff |
-| GET | `/api/reports/utilization?from=&to=&format=csv` | Utilization report (JSON or CSV download) | – | `200 {"report":{rows,categories,totals,idle}}` or `text/csv` · `400` | owner, staff |
+| GET | `/api/reports/utilization?from=&to=&format=csv\|xlsx` | Utilization report (JSON, CSV, or formatted Excel `.xlsx`) | – | `200 {"report":{rows,categories,totals,idle}}`, `text/csv`, or `.xlsx` · `400` | owner, staff |
 | GET | `/api/holidays?year=` | PH holidays (through our server, cached) | – | `200 {"year":2026,"holidays":[…]}` · `503` API down | signed in |
 
 ## 7. External APIs and payment provider
@@ -226,15 +231,19 @@ Copy `.env.example` to `.env`. Every variable is optional for local use.
 Schema (`src/db/index.js`):
 
 ```
-users (id, name, email UNIQUE, phone, role[owner|staff|customer], password_hash, created_at)
+users (id, user_code UNIQUE, name, email UNIQUE, phone, id_type, id_number, terms_accepted_at, role[owner|staff|customer], password_hash, created_at)
 sessions (token_hash PK, user_id → users, expires_at)
 equipment (id, sku UNIQUE, name, category, description, daily_rate, replacement_cost,
            quantity_total, quantity_unavailable, active)
+equipment_units (id, equipment_id → equipment, unit_code UNIQUE, sticker_code UNIQUE,
+                 gps_tracker_id UNIQUE, gps_status[none|standby|active|offline],
+                 gps_last_location, gps_lat, gps_lng, status, rental_id → rentals)
 rentals (id, code UNIQUE, customer_id → users, event_name, venue, start_date, end_date,
          status[reserved|released|returned|cancelled], days, subtotal, holiday_days,
-         holiday_surcharge, total, deposit_required, damage_total, notes, created_by → users, …)
+         holiday_surcharge, total, deposit_required, damage_total, late_days, penalty_total,
+         notes, created_by → users, …)
 rental_items (id, rental_id → rentals, equipment_id → equipment, quantity, daily_rate, line_total)
-payments (id, rental_id → rentals, kind[deposit|balance|damage|refund],
+payments (id, rental_id → rentals, kind[deposit|balance|damage|penalty|refund],
           method[cash|gcash|bank|xendit|simulated], amount, reference UNIQUE,
           status[pending|paid|failed|expired], provider_invoice_id, checkout_url, received_by → users, paid_at)
 return_checks (id, rental_id, rental_item_id, equipment_id, quantity_out, returned_good,
@@ -253,6 +262,7 @@ Seed: `npm run seed` (also runs automatically when the database is empty). All n
 | Table | Records |
 | --- | --- |
 | equipment | 24 |
+| equipment_units | 111 (unique IDs, printable asset stickers, mini GPS trackers) |
 | rentals | 40 (22 returned, 4 cancelled, 5 out incl. 2 overdue, 9 reserved) |
 | rental_items | 104 |
 | payments | 49 |
@@ -272,7 +282,7 @@ Seed: `npm run seed` (also runs automatically when the database is empty). All n
 npm test
 ```
 
-96 tests in `test/`, all passing (output saved in [`docs/test-results.txt`](docs/test-results.txt)):
+106 tests in `test/`, all passing (output saved in [`docs/test-results.txt`](docs/test-results.txt)):
 
 | File | Covers |
 | --- | --- |
@@ -321,7 +331,7 @@ Feature compared: availability, pricing and damage charges. `npm run test:slop` 
 | Accessibility | Low-contrast grey text, emoji icons | Labels, focus rings, skip link, AA contrast, `aria-live` |
 | Responsiveness | Fixed 4-column row breaks on phones | Mobile menu, stacked grids, scrollable tables |
 | Performance | No caching | Holiday API cached, minified CSS |
-| Tests | None | 96 tests |
+| Tests | None | 106 tests |
 | Documentation | None | This README, architecture page |
 
 ## 14. AI usage disclosure
@@ -337,9 +347,9 @@ The `ai-slop/` folder was generated from one short prompt and kept unreviewed on
 
 | Name | GitHub username | Role |
 | --- | --- | --- |
-| Ace Pacopac | Kupalaran | _e.g. Backend: rentals, availability, payments_ |
-| Airish Dhyn Castillo | dhyncas | _e.g. Frontend and UI/UX, AI slop comparison_ |
-| Antonio Celeste | Skyyy001 | _e.g. Tests, external APIs, deployment, docs_ |
+| _Member 1_ | _@username_ | _e.g. Backend: rentals, availability, payments_ |
+| _Member 2_ | _@username_ | _e.g. Frontend and UI/UX, AI slop comparison_ |
+| _Member 3_ | _@username_ | _e.g. Tests, external APIs, deployment, docs_ |
 
 ## 16. Git workflow
 

@@ -64,16 +64,57 @@
           <label class="field-label" for="reg-phone">Mobile number <span class="muted font-normal">(optional)</span></label>
           <input class="input" id="reg-phone" name="phone" type="tel" autocomplete="tel" placeholder="0917 123 4567">
         </div>
+        <div class="grid gap-3 sm:grid-cols-2">
+          <div>
+            <label class="field-label" for="reg-id-type">Valid ID type</label>
+            <select class="input" id="reg-id-type" name="idType" required>
+              <option value="">Choose an ID…</option>
+              <option value="PhilSys National ID">PhilSys National ID</option>
+              <option value="Driver's License">Driver's License</option>
+              <option value="Passport">Passport</option>
+              <option value="UMID">UMID</option>
+              <option value="Postal ID">Postal ID</option>
+              <option value="Student ID">Student ID</option>
+              <option value="Voter's ID">Voter's ID</option>
+            </select>
+          </div>
+          <div>
+            <label class="field-label" for="reg-id-number">ID number</label>
+            <input class="input" id="reg-id-number" name="idNumber" required minlength="4" maxlength="40" placeholder="e.g. PSN-1234-5678">
+          </div>
+        </div>
         <div>
           <label class="field-label" for="reg-password">Password</label>
           <input class="input" id="reg-password" name="password" type="password" autocomplete="new-password" required minlength="8" aria-describedby="pw-hint">
           <p id="pw-hint" class="muted mt-1 text-xs">At least 8 characters with a letter and a number.</p>
+        </div>
+        <div class="rounded border border-alu-200 bg-alu-50 p-3 text-sm dark:border-ink-700 dark:bg-ink-900">
+          <label class="flex items-start gap-2.5 cursor-pointer" for="reg-terms">
+            <input class="mt-1 h-4 w-4 shrink-0" id="reg-terms" name="termsAccepted" type="checkbox" required>
+            <span>I agree to the <button type="button" id="open-terms" class="font-semibold underline text-signal">Terms and Agreement Policy</button> (valid ID verification, ₱100/day late penalty, and GPS/sticker policy).</span>
+          </label>
         </div>
         <p class="error-text" role="alert" data-error></p>
         <button class="btn-primary w-full py-2.5" type="submit">Create account</button>
       </form>
     </section>
   </main>
+  <dialog id="terms-dialog" class="m-auto w-[min(36rem,calc(100vw-2rem))] rounded-md border border-alu-300 p-0 backdrop:bg-ink-900/50 dark:border-ink-700 dark:bg-ink-800 dark:text-alu-100">
+    <div class="p-6">
+      <h2 class="text-2xl">Terms and Agreement Policy</h2>
+      <ol class="mt-3 list-decimal space-y-2 pl-5 text-sm">
+        <li><strong>Valid ID Verification:</strong> A valid government or school ID must be registered and presented upon equipment pickup or delivery. Each account is assigned a unique customer ID.</li>
+        <li><strong>Deposit &amp; Payment:</strong> A 30% deposit is required before equipment is released from the shop.</li>
+        <li><strong>Late Return Penalty:</strong> Equipment returned past the scheduled return date incurs a <strong>₱100.00 penalty per day</strong> (for example, 1 day late = ₱100.00).</li>
+        <li><strong>Damage &amp; Missing Gear:</strong> Repairable damage is charged at 25% of replacement cost; missing or unreturned items are charged at 100% of replacement cost.</li>
+        <li><strong>Asset Stickers &amp; Mini GPS Trackers:</strong> Equipment units carry asset stickers and mini GPS trackers for inventory security. Removing stickers or tampering with trackers is strictly prohibited.</li>
+      </ol>
+      <div class="mt-5 flex justify-end gap-2">
+        <button type="button" id="close-terms" class="btn-secondary">Close</button>
+        <button type="button" id="accept-terms-btn" class="btn-primary">I Agree</button>
+      </div>
+    </div>
+  </dialog>
   <footer class="muted pb-6 text-center text-sm">
     <a class="underline" href="/architecture">System architecture</a> ·
     <a class="underline" href="/compare">AI slop vs. engineered</a>

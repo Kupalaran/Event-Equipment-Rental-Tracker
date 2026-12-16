@@ -17,6 +17,15 @@ tabs.register.addEventListener('click', () => show('register'));
 // Already signed in? Go straight to the app.
 api('/auth/me').then(() => location.replace('/app.html')).catch(() => {});
 
+const termsDialog = document.getElementById('terms-dialog');
+document.getElementById('open-terms')?.addEventListener('click', () => termsDialog?.showModal());
+document.getElementById('close-terms')?.addEventListener('click', () => termsDialog?.close());
+document.getElementById('accept-terms-btn')?.addEventListener('click', () => {
+  const cb = document.getElementById('reg-terms');
+  if (cb) cb.checked = true;
+  termsDialog?.close();
+});
+
 function wire(form, path) {
   const errorBox = form.querySelector('[data-error]');
   const button = form.querySelector('button[type="submit"]');
@@ -24,9 +33,12 @@ function wire(form, path) {
     event.preventDefault();
     errorBox.textContent = '';
     const body = Object.fromEntries(new FormData(form));
+    if (form === forms.register) body.termsAccepted = Boolean(form.querySelector('#reg-terms')?.checked);
     const firstInvalid = [...form.elements].find((el) => el.willValidate && !el.checkValidity());
     if (firstInvalid) {
-      errorBox.textContent = `${form.querySelector(`label[for="${firstInvalid.id}"]`).firstChild.textContent.trim()}: ${firstInvalid.validationMessage}`;
+      const labelEl = form.querySelector(`label[for="${firstInvalid.id}"]`);
+      const labelText = firstInvalid.type === 'checkbox' ? 'Terms and Agreement Policy' : labelEl?.firstChild?.textContent?.trim() || firstInvalid.name;
+      errorBox.textContent = `${labelText}: ${firstInvalid.validationMessage}`;
       firstInvalid.focus();
       return;
     }

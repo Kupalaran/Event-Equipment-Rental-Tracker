@@ -1,6 +1,6 @@
 import { getDb } from '../db/index.js';
 
-const PUBLIC_COLUMNS = 'id, name, email, phone, role, created_at';
+const PUBLIC_COLUMNS = 'id, user_code, name, email, phone, id_type, id_number, terms_accepted_at, role, created_at';
 
 export const findUserByEmail = (email) =>
   getDb().prepare('SELECT * FROM users WHERE email = ?').get(email);
@@ -8,7 +8,7 @@ export const findUserByEmail = (email) =>
 export const findUserById = (id) =>
   getDb().prepare(`SELECT ${PUBLIC_COLUMNS} FROM users WHERE id = ?`).get(id);
 
-export function listUsers({ role, q, limit = 200 } = {}) {
+export function listUsers({ role, q, limit = 200, offset = 0 } = {}) {
   const where = [];
   const params = [];
   if (role) {
@@ -16,30 +16,52 @@ export function listUsers({ role, q, limit = 200 } = {}) {
     params.push(role);
   }
   if (q) {
-    where.push('(name LIKE ? OR email LIKE ? OR phone LIKE ?)');
-    params.push(`%${q}%`, `%${q}%`, `%${q}%`);
+    where.push('(name LIKE ? OR email LIKE ? OR phone LIKE ? OR user_code LIKE ? OR id_number LIKE ?)');
+    params.push(`%${q}%`, `%${q}%`, `%${q}%`, `%${q}%`, `%${q}%`);
   }
   const sql = `SELECT ${PUBLIC_COLUMNS},
       (SELECT COUNT(*) FROM rentals r WHERE r.customer_id = users.id) AS rental_count
     FROM users ${where.length ? `WHERE ${where.join(' AND ')}` : ''}
-    ORDER BY role, name LIMIT ?`;
-  return getDb().prepare(sql).all(...params, limit);
+    ORDER BY role, name LIMIT ? OFFSET ?`;
+  return getDb().prepare(sql).all(...params, limit, offset);
 }
 
-export function createUser({ name, email, phone, role, passwordHash }) {
-  const result = getDb()
-    .prepare('INSERT INTO users (name, email, phone, role, password_hash) VALUES (?, ?, ?, ?, ?)')
-    .run(name, email, phone ?? null, role, passwordHash);
-  return findUserById(Number(result.lastInsertRowid));
+export function countUsers({ role, q } = {}) {
+  const where = [];
+  const params = [];
+  if (role) {
+    where.push('role = ?');
+    params.push(role);
+  }
+  if (q) {
+    where.push('(name LIKE ? OR email LIKE ? OR phone LIKE ? OR user_code LIKE ? OR id_number LIKE ?)');
+    params.push(`%${q}%`, `%${q}%`, `%${q}%`, `%${q}%`, `%${q}%`);
+  }
+  return getDb().prepare(`SELECT COUNT(*) AS n FROM users ${where.length ? `WHERE ${where.join(' AND ')}` : ''}`).get(...params).n;
 }
 
-export function updateUser(id, { name, email, phone, role, passwordHash }) {
+export function createUser({ userCode, name, email, phone, idType, idNumber, termsAcceptedAt, role, passwordHash }) {
+  const db = getDb();
+  const result = db
+    .prepare(
+      `INSERT INTO users (user_code, name, email, phone, id_type, id_number, terms_accepted_at, role, password_hash)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    )
+    .run(userCode ?? null, name, email, phone ?? null, idType ?? null, idNumber ?? null, termsAcceptedAt ?? null, role, passwordHash);
+  const id = Number(result.lastInsertRowid);
+  if (!userCode) {
+    db.prepare('UPDATE users SET user_code = ? WHERE id = ?').run(`USR-${String(id).padStart(4, '0')}`, id);
+  }
+  return findUserById(id);
+}
+
+export function updateUser(id, { name, email, phone, idType, idNumber, role, passwordHash }) {
   getDb()
     .prepare(
-      `UPDATE users SET name = ?, email = ?, phone = ?, role = ?,
+      `UPDATE users SET name = ?, email = ?, phone = ?, id_type = COALESCE(?, id_type), id_number = COALESCE(?, id_number), role = ?,
          password_hash = COALESCE(?, password_hash) WHERE id = ?`,
     )
-    .run(name, email, phone ?? null, role, passwordHash ?? null, id);
+    .run(name, email, phone ?? null, idType ?? null, idNumber ?? null, role, passwordHash ?? null, id);
   return findUserById(id);
 }
 
@@ -62,7 +84,8 @@ export function createSession(userId, tokenHash, expiresAt) {
 export function findSessionUser(tokenHash) {
   return getDb()
     .prepare(
-      `SELECT u.id, u.name, u.email, u.phone, u.role FROM sessions s
+      `SELECT u.id, u.user_code, u.name, u.email, u.phone, u.id_type, u.id_number, u.terms_accepted_at, u.role
+       FROM sessions s
        JOIN users u ON u.id = s.user_id
        WHERE s.token_hash = ? AND s.expires_at > ?`,
     )

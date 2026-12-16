@@ -83,3 +83,8 @@ export function requirePassword(value) {
 export function requireId(value, field = 'id') {
   return requireInt(value, field, { min: 1 });
 }
+
+export function requireAccepted(value, message = 'You must agree to continue') {
+  if (value === true || value === 'true' || value === '1' || value === 'on') return true;
+  throw badRequest(message);
+}
