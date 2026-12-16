@@ -1,6 +1,6 @@
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { computeBalance, nextAmountDue, quoteRental } from '../src/services/pricing.js';
+import { computeBalance, computeLatePenalty, nextAmountDue, quoteRental } from '../src/services/pricing.js';
 
 const items = [
   { equipmentId: 1, name: 'Line array', quantity: 2, dailyRate: 2500 },
@@ -84,5 +84,27 @@ describe('nextAmountDue', () => {
   });
   test('boundary: nothing due returns null', () => {
     assert.equal(nextAmountDue({ depositRemaining: 0, balance: 0 }), null);
+  });
+});
+
+describe('computeLatePenalty', () => {
+  test('charges PHP 100 per late day (1 day = 100, 3 days = 300)', () => {
+    assert.deepEqual(computeLatePenalty('2026-12-10', '2026-12-11'), { lateDays: 1, penaltyTotal: 100 });
+    assert.deepEqual(computeLatePenalty('2026-12-10', '2026-12-13'), { lateDays: 3, penaltyTotal: 300 });
+  });
+  test('boundary: on-time or early return has zero penalty', () => {
+    assert.deepEqual(computeLatePenalty('2026-12-10', '2026-12-10'), { lateDays: 0, penaltyTotal: 0 });
+    assert.deepEqual(computeLatePenalty('2026-12-10', '2026-12-09'), { lateDays: 0, penaltyTotal: 0 });
+  });
+  test('computeBalance includes late penalty in amountDue and balance', () => {
+    const b = computeBalance({
+      total: 1000,
+      damageTotal: 0,
+      penaltyTotal: 100,
+      depositRequired: 300,
+      payments: [{ kind: 'deposit', amount: 300, status: 'paid' }],
+    });
+    assert.equal(b.amountDue, 1100);
+    assert.equal(b.balance, 800);
   });
 });

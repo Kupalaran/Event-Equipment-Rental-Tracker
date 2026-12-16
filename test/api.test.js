@@ -105,20 +105,70 @@ describe('auth and roles', () => {
     assert.equal(res.status, 401);
     assert.equal(res.body.error, 'Incorrect email or password');
   });
-  test('register a new customer (201), then duplicate email (409), then weak password (400)', async () => {
+  test('register a new customer with ID & terms (201), reject missing terms/ID (400), duplicate email (409), weak password (400)', async () => {
+    const noTerms = await call('/auth/register', {
+      method: 'POST',
+      body: {
+        name: 'No Terms',
+        email: 'noterms@example.com',
+        idType: 'PhilSys National ID',
+        idNumber: 'PSN-0001-2222',
+        password: 'Testing123',
+      },
+    });
+    assert.equal(noTerms.status, 400);
+    assert.match(noTerms.body.error, /Terms and Agreement/);
+
+    const noId = await call('/auth/register', {
+      method: 'POST',
+      body: { name: 'No ID', email: 'noid@example.com', termsAccepted: true, password: 'Testing123' },
+    });
+    assert.equal(noId.status, 400);
+
     const created = await call('/auth/register', {
       method: 'POST',
-      body: { name: 'Panel Tester', email: 'panel.tester@example.com', password: 'Testing123' },
+      body: {
+        name: 'Panel Tester',
+        email: 'panel.tester@example.com',
+        idType: 'PhilSys National ID',
+        idNumber: 'PSN-1234-5678-9012',
+        termsAccepted: true,
+        password: 'Testing123',
+      },
     });
     assert.equal(created.status, 201);
     assert.equal(created.body.user.role, 'customer');
+    assert.match(created.body.user.user_code, /^USR-/);
+    assert.equal(created.body.user.id_type, 'PhilSys National ID');
+    assert.equal(created.body.user.id_number, 'PSN-1234-5678-9012');
+    assert.ok(created.body.user.terms_accepted_at);
     assert.ok(created.headers.get('set-cookie').includes('HttpOnly'));
     assert.equal(created.body.user.password_hash, undefined);
 
-    const dup = await call('/auth/register', { method: 'POST', body: { name: 'Again', email: 'PANEL.TESTER@example.com', password: 'Testing123' } });
+    const dup = await call('/auth/register', {
+      method: 'POST',
+      body: {
+        name: 'Again',
+        email: 'PANEL.TESTER@example.com',
+        idType: 'Passport',
+        idNumber: 'P1234567',
+        termsAccepted: true,
+        password: 'Testing123',
+      },
+    });
     assert.equal(dup.status, 409);
 
-    const weak = await call('/auth/register', { method: 'POST', body: { name: 'Weak', email: 'weak@example.com', password: 'short' } });
+    const weak = await call('/auth/register', {
+      method: 'POST',
+      body: {
+        name: 'Weak',
+        email: 'weak@example.com',
+        idType: 'Passport',
+        idNumber: 'P1234567',
+        termsAccepted: true,
+        password: 'short',
+      },
+    });
     assert.equal(weak.status, 400);
     assert.match(weak.body.error, /at least 8/);
   });
@@ -393,6 +443,104 @@ describe('reports and external API endpoint', () => {
     assert.equal(csv.status, 200);
     assert.match(csv.headers.get('content-type'), /text\/csv/);
     assert.match(csv.body, /^SKU,Item,Category/);
+
+    const xlsxRes = await realFetch(`${base}/reports/utilization?from=${addDays(today, -60)}&to=${today}&format=xlsx`, {
+      headers: { Cookie: owner },
+    });
+    assert.equal(xlsxRes.status, 200);
+    assert.match(xlsxRes.headers.get('content-type'), /spreadsheetml\.sheet/);
+    const buf = Buffer.from(await xlsxRes.arrayBuffer());
+    assert.equal(buf.subarray(0, 2).toString(), 'PK');
+  });
+
+  test('asset units: unique IDs, stickers, and mini GPS tracker updates', async () => {
+    const staff = await login('staff01@example.com');
+    const listRes = await call('/equipment/units?gpsOnly=1', { cookie: staff });
+    assert.equal(listRes.status, 200);
+    assert.ok(listRes.body.units.length > 0);
+    assert.ok(listRes.body.units[0].unit_code);
+    assert.ok(listRes.body.units[0].sticker_code);
+    assert.ok(listRes.body.units[0].gps_tracker_id);
+
+    const djId = id('TST-DJ');
+    const createdUnit = await call(`/equipment/${djId}/units`, {
+      method: 'POST',
+      cookie: staff,
+      body: { gpsTrackerId: 'GPS-TEST-99', gpsLastLocation: 'Urdaneta Cultural Center' },
+    });
+    assert.equal(createdUnit.status, 201);
+    assert.match(createdUnit.body.unit.unit_code, /^AST-/);
+    assert.match(createdUnit.body.unit.sticker_code, /^STK-/);
+    assert.equal(createdUnit.body.unit.gps_tracker_id, 'GPS-TEST-99');
+
+    const updatedUnit = await call(`/equipment/units/${createdUnit.body.unit.id}`, {
+      method: 'PATCH',
+      cookie: staff,
+      body: { gpsStatus: 'active', gpsLastLocation: 'Dagupan City Plaza', gpsLat: 16.0439, gpsLng: 120.3358 },
+    });
+    assert.equal(updatedUnit.status, 200);
+    assert.equal(updatedUnit.body.unit.gps_status, 'active');
+    assert.equal(updatedUnit.body.unit.gps_last_location, 'Dagupan City Plaza');
+  });
+
+  test('late return penalty charges PHP 100 per day overdue on check-in', async () => {
+    const staff = await login('staff01@example.com');
+    // Find an overdue seeded rental (released, end_date < today)
+    const overdueRow = getDb().prepare("SELECT id, end_date FROM rentals WHERE status = 'released' AND end_date < ? LIMIT 1").get(today);
+    assert.ok(overdueRow, 'expected at least one overdue rental from seed');
+
+    const detail = await call(`/rentals/${overdueRow.id}`, { cookie: staff });
+    assert.equal(detail.status, 200);
+    assert.ok(detail.body.rental.late_days >= 1);
+    assert.equal(detail.body.rental.penalty_total, detail.body.rental.late_days * 100);
+
+    const expectedPenalty = detail.body.rental.penalty_total;
+    const lines = detail.body.rental.items.map((i) => ({
+      rentalItemId: i.id,
+      returnedGood: i.quantity,
+      damaged: 0,
+      missing: 0,
+    }));
+    const checkedIn = await call(`/rentals/${overdueRow.id}/return`, {
+      method: 'POST',
+      cookie: staff,
+      body: { lines },
+    });
+    assert.equal(checkedIn.status, 200);
+    assert.equal(checkedIn.body.rental.penalty_total, expectedPenalty);
+    assert.equal(checkedIn.body.summary.penaltyTotal, expectedPenalty);
+  });
+
+  test('pagination works on rentals, equipment, asset units, payments and users', async () => {
+    const owner = await login('owner01@example.com');
+
+    const r1 = await call('/rentals?page=1&limit=10', { cookie: owner });
+    const r2 = await call('/rentals?page=2&limit=10', { cookie: owner });
+    assert.equal(r1.status, 200);
+    assert.equal(r1.body.rentals.length, 10);
+    assert.equal(r1.body.pagination.page, 1);
+    assert.ok(r1.body.pagination.total >= 40);
+    assert.equal(r1.body.pagination.hasNext, true);
+    assert.notEqual(r1.body.rentals[0].id, r2.body.rentals[0].id);
+
+    const eq = await call('/equipment?page=1&limit=8', { cookie: owner });
+    assert.equal(eq.body.equipment.length, 8);
+    assert.ok(eq.body.pagination.totalPages >= 3);
+
+    const units = await call('/equipment/units?page=1&limit=15', { cookie: owner });
+    assert.equal(units.body.units.length, 15);
+    assert.ok(units.body.stats.total >= 100);
+
+    const pays = await call('/payments?page=1&limit=10', { cookie: owner });
+    assert.equal(pays.body.payments.length, 10);
+    assert.ok(typeof pays.body.netCollected === 'number');
+
+    const usrs = await call('/users?page=1&limit=15', { cookie: owner });
+    assert.equal(usrs.body.users.length, 15);
+    assert.ok(usrs.body.pagination.total >= 65);
+
+    const badPage = await call('/rentals?page=0', { cookie: owner });
+    assert.equal(badPage.status, 400);
   });
 
   test('report with an invalid period returns 400', async () => {
