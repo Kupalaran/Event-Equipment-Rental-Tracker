@@ -1,5 +1,5 @@
 import { api } from '../api.js';
-import { addDays, confirmDialog, emptyState, esc, field, openDialog, peso, toast, todayISO } from '../ui.js';
+import { addDays, confirmDialog, emptyState, esc, field, openDialog, paginationBar, peso, toast, todayISO } from '../ui.js';
 
 function equipmentForm(item = {}) {
   return `
@@ -34,11 +34,13 @@ export async function render(ctx) {
   const start = query.start || today;
   const end = query.end || addDays(today, 1);
   const q = query.q || '';
+  const page = Math.max(1, Number(query.page) || 1);
 
-  const [{ equipment: catalog, categories }, availability] = await Promise.all([
-    api(`/equipment?${new URLSearchParams({ q, includeInactive: staff ? '1' : '0' })}`),
+  const [{ equipment: catalog, categories, pagination }, availability] = await Promise.all([
+    api(`/equipment?${new URLSearchParams({ q, includeInactive: staff ? '1' : '0', page: String(page), limit: '12' })}`),
     api(`/equipment/availability?${new URLSearchParams({ start, end, q })}`).catch((error) => ({ error: error.message })),
   ]);
+  const pageHref = (p) => `#/catalog?${new URLSearchParams({ ...(q && { q }), start, end, page: String(p) })}`;
   const freeById = new Map((availability.equipment ?? []).map((e) => [e.id, e.available]));
 
   const groups = {};
@@ -55,12 +57,12 @@ export async function render(ctx) {
             const usable = item.quantity_total - item.quantity_unavailable;
             return `<tr class="${item.active ? '' : 'opacity-60'}">
               <td><span class="font-semibold">${esc(item.name)}</span>${item.active ? '' : ' <span class="badge badge-cancelled">Inactive</span>'}
-                <p class="muted text-xs">${esc(item.sku)}${item.description ? ` · ${esc(item.description)}` : ''}</p></td>
+                <p class="muted text-xs">${esc(item.sku)}${item.description ? ` · ${esc(item.description)}` : ''}${item.tracked_units ? ` · <span class="font-mono">${item.tracked_units} stickers</span>${item.gps_units ? ` · <span class="font-mono">${item.gps_units} GPS</span>` : ''}` : ''}</p></td>
               <td class="text-right whitespace-nowrap">${peso(item.daily_rate)}</td>
               <td class="text-right">${usable}${item.quantity_unavailable ? `<p class="text-xs text-warn">${item.quantity_unavailable} in repair</p>` : ''}</td>
               <td class="text-right font-semibold ${free === 0 ? 'text-stop' : ''}">${free ?? '—'}</td>
               <td class="text-right">${free ? `<a class="btn-secondary btn-sm" href="#/rentals/new?item=${item.id}&start=${start}&end=${end}">Book</a>` : ''}</td>
-              ${staff ? `<td class="text-right whitespace-nowrap"><button class="btn-secondary btn-sm" data-edit="${item.id}">Edit</button>
+              ${staff ? `<td class="text-right whitespace-nowrap"><a class="btn-secondary btn-sm" href="#/assets?q=${encodeURIComponent(item.sku)}">Tags</a> <button class="btn-secondary btn-sm" data-edit="${item.id}">Edit</button>
                 ${user.role === 'owner' ? `<button class="btn-danger btn-sm" data-delete="${item.id}">Delete</button>` : ''}</td>` : ''}
             </tr>`;
           })
@@ -87,7 +89,8 @@ export async function render(ctx) {
         ? `<div class="mt-5">${emptyState('No equipment matches your search.')}</div>`
         : `<div class="panel mt-5 overflow-x-auto"><table class="table">
         <thead><tr><th>Item</th><th class="text-right">Per day</th><th class="text-right">Usable</th>
-          <th class="text-right">Free on your dates</th><th></th>${staff ? '<th></th>' : ''}</tr></thead>${rows}</table></div>`
+          <th class="text-right">Free on your dates</th><th></th>${staff ? '<th></th>' : ''}</tr></thead>${rows}</table></div>
+        ${paginationBar(pagination, pageHref)}`
     }`;
 
   main.querySelector('[data-filter]').addEventListener('submit', (event) => {

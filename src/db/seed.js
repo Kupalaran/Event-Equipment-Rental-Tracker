@@ -1,10 +1,11 @@
 import { pathToFileURL } from 'node:url';
-import { config } from '../config.js';
+import { config, VALID_ID_TYPES } from '../config.js';
 import { getDb, initDb, closeDb } from './index.js';
 import { hashPassword } from '../services/auth.js';
 import { createRental, checkInRental } from '../services/rentalService.js';
 import { getHolidaysInRange } from '../services/holidays.js';
 import { createEquipment } from '../models/equipment.js';
+import { assignUnitsForRental, createEquipmentUnit } from '../models/equipmentUnits.js';
 import { createUser } from '../models/users.js';
 import { insertPayment } from '../models/payments.js';
 import { setRentalStatus } from '../models/rentals.js';
@@ -76,7 +77,7 @@ function createRandom(seed) {
 export function resetDatabase() {
   const db = getDb();
   db.exec(`
-    DELETE FROM return_checks; DELETE FROM payments; DELETE FROM rental_items; DELETE FROM rentals;
+    DELETE FROM equipment_units; DELETE FROM return_checks; DELETE FROM payments; DELETE FROM rental_items; DELETE FROM rentals;
     DELETE FROM sessions; DELETE FROM equipment; DELETE FROM users;
     DELETE FROM sqlite_sequence;
   `);
@@ -89,14 +90,20 @@ async function seedUsers(random) {
     ['staff', 20],
     ['customer', 25],
   ];
+  let seq = 1;
   for (const [role, count] of roles) {
     for (let i = 1; i <= count; i++) {
       const first = FIRST[(i * 7 + role.length) % FIRST.length];
       const last = LAST[(i * 5 + role.length * 3) % LAST.length];
+      const idType = VALID_ID_TYPES[(seq - 1) % VALID_ID_TYPES.length];
       people.push({
+        userCode: `USR-${String(seq++).padStart(4, '0')}`,
         name: `${first} ${last}`,
         email: `${role}${String(i).padStart(2, '0')}@example.com`,
         phone: `0917-555-${String(random.int(1000, 9999))}`,
+        idType,
+        idNumber: `ID-${String(2026000 + seq).padStart(7, '0')}`,
+        termsAcceptedAt: '2026-11-01T08:00:00.000Z',
         role,
       });
     }
@@ -104,6 +111,30 @@ async function seedUsers(random) {
   // Hash in parallel: scrypt runs on libuv's thread pool, so this does not block the event loop.
   const hashes = await Promise.all(people.map(() => hashPassword(SAMPLE_PASSWORD)));
   return people.map((person, index) => createUser({ ...person, passwordHash: hashes[index] }));
+}
+
+function seedEquipmentUnits(equipment) {
+  let gpsSeq = 1;
+  const gpsCategories = new Set(['Sound', 'DJ', 'Video', 'Power', 'Lighting']);
+  for (const item of equipment) {
+    // Bulk consumables/furniture (chairs, cables, tables) get 4 tagged sample bundles; gear gets up to 6 serialized units.
+    const unitCount = item.quantity_total > 24 ? 4 : Math.min(item.quantity_total, 6);
+    const hasGps = gpsCategories.has(item.category);
+    for (let idx = 1; idx <= unitCount; idx++) {
+      const suffix = String(idx).padStart(3, '0');
+      const gpsTrackerId = hasGps && idx <= 3 ? `GPS-${String(gpsSeq++).padStart(3, '0')}` : null;
+      createEquipmentUnit({
+        equipmentId: item.id,
+        unitCode: `AST-${item.sku}-${suffix}`,
+        stickerCode: `STK-${item.sku.replaceAll('-', '')}-${suffix}`,
+        gpsTrackerId,
+        gpsStatus: gpsTrackerId ? 'standby' : 'none',
+        gpsLastLocation: gpsTrackerId ? 'Shop Warehouse (Dagupan)' : null,
+        gpsLat: gpsTrackerId ? 16.0433 : null,
+        gpsLng: gpsTrackerId ? 120.3333 : null,
+      });
+    }
+  }
 }
 
 /**
@@ -120,6 +151,7 @@ export async function seedDatabase({ today = todayISO(), holidays } = {}) {
   const equipment = SAMPLE_EQUIPMENT.map(([sku, name, category, description, dailyRate, replacementCost, quantityTotal]) =>
     createEquipment({ sku, name, category, description, dailyRate, replacementCost, quantityTotal }),
   );
+  seedEquipmentUnits(equipment);
 
   const firstDay = addDays(today, -80);
   const lastDay = addDays(today, 60);
@@ -201,9 +233,12 @@ export async function seedDatabase({ today = todayISO(), holidays } = {}) {
     deposit(random.pick(['cash', 'gcash']), bookedOn);
     setRentalStatus(rental.id, 'released');
     db.prepare('UPDATE rentals SET released_at = ? WHERE id = ?').run(`${startDate} 07:30:00`, rental.id);
-    if (plan.kind !== 'past') continue;
+    if (plan.kind !== 'past') {
+      assignUnitsForRental(rental.id, rental.items, rental.venue);
+      continue;
+    }
 
-    // Return checklist: about 1 in 4 returns has a damaged or missing unit
+    // Return checklist: about 1 in 4 returns has a damaged or missing unit; some returned 1-2 days late
     const lines = rental.items.map((item, lineIndex) => {
       const hasDamage = index % 4 === 1 && lineIndex === 0;
       const damaged = hasDamage && item.quantity > 0 ? 1 : 0;
@@ -216,20 +251,22 @@ export async function seedDatabase({ today = todayISO(), holidays } = {}) {
         notes: damaged ? 'Cracked grille / dented corner' : missing ? 'Not returned by client' : '',
       };
     });
-    const { rental: returned } = checkInRental(rental.id, lines, clerk.id);
-    db.prepare('UPDATE rentals SET returned_at = ? WHERE id = ?').run(`${addDays(endDate, 1)} 16:00:00`, rental.id);
+    const lateOffset = index % 6 === 2 ? 1 : index % 9 === 0 ? 2 : 0;
+    const returnDay = addDays(endDate, lateOffset);
+    const { rental: returned } = checkInRental(rental.id, lines, clerk.id, { returnDate: returnDay });
+    db.prepare('UPDATE rentals SET returned_at = ? WHERE id = ?').run(`${returnDay} 16:00:00`, rental.id);
 
     // Most customers settle the balance on return; a few still owe money
     if (index % 5 !== 3 && returned.balance.balance > 0) {
       insertPayment({
         rentalId: rental.id,
-        kind: returned.damage_total > 0 ? 'damage' : 'balance',
+        kind: returned.penalty_total > 0 ? 'penalty' : returned.damage_total > 0 ? 'damage' : 'balance',
         method: random.pick(['cash', 'gcash', 'bank']),
         amount: returned.balance.balance,
         reference: randomCode('OR'),
         receivedBy: clerk.id,
-        createdAt: `${addDays(endDate, 1)} 16:30:00`,
-        paidAt: `${addDays(endDate, 1)}T08:30:00.000Z`,
+        createdAt: `${returnDay} 16:30:00`,
+        paidAt: `${returnDay}T08:30:00.000Z`,
       });
     }
   }

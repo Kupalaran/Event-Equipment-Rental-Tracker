@@ -1,6 +1,6 @@
 import { getDb } from '../db/index.js';
 
-export function listEquipment({ q, category, includeInactive = false } = {}) {
+export function listEquipment({ q, category, includeInactive = false, limit = 500, offset = 0 } = {}) {
   const where = [];
   const params = [];
   if (!includeInactive) where.push('active = 1');
@@ -12,8 +12,26 @@ export function listEquipment({ q, category, includeInactive = false } = {}) {
     where.push('(name LIKE ? OR sku LIKE ? OR description LIKE ?)');
     params.push(`%${q}%`, `%${q}%`, `%${q}%`);
   }
-  const sql = `SELECT * FROM equipment ${where.length ? `WHERE ${where.join(' AND ')}` : ''} ORDER BY category, name`;
-  return getDb().prepare(sql).all(...params);
+  const sql = `SELECT e.*,
+      (SELECT COUNT(*) FROM equipment_units u WHERE u.equipment_id = e.id) AS tracked_units,
+      (SELECT COUNT(*) FROM equipment_units u WHERE u.equipment_id = e.id AND u.gps_tracker_id IS NOT NULL) AS gps_units
+    FROM equipment e ${where.length ? `WHERE ${where.join(' AND ')}` : ''} ORDER BY e.category, e.name LIMIT ? OFFSET ?`;
+  return getDb().prepare(sql).all(...params, limit, offset);
+}
+
+export function countEquipment({ q, category, includeInactive = false } = {}) {
+  const where = [];
+  const params = [];
+  if (!includeInactive) where.push('active = 1');
+  if (category) {
+    where.push('category = ?');
+    params.push(category);
+  }
+  if (q) {
+    where.push('(name LIKE ? OR sku LIKE ? OR description LIKE ?)');
+    params.push(`%${q}%`, `%${q}%`, `%${q}%`);
+  }
+  return getDb().prepare(`SELECT COUNT(*) AS n FROM equipment ${where.length ? `WHERE ${where.join(' AND ')}` : ''}`).get(...params).n;
 }
 
 export const findEquipmentById = (id) => getDb().prepare('SELECT * FROM equipment WHERE id = ?').get(id);
