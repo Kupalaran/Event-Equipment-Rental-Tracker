@@ -5,6 +5,7 @@ import {
   findPaymentByReference,
   insertPayment,
   listPayments,
+  summarizePayments,
   updatePaymentStatus,
 } from '../models/payments.js';
 import { findUserById } from '../models/users.js';
@@ -13,6 +14,7 @@ import { getRentalDetail } from '../services/rentalService.js';
 import * as xendit from '../services/xendit.js';
 import { badRequest, conflict, HttpError, notFound, unauthorized } from '../utils/httpError.js';
 import { randomCode } from '../utils/codes.js';
+import { paginationMeta, parsePagination } from '../utils/paginate.js';
 import { requireId, requireMoney, requireOneOf, requireString } from '../utils/validate.js';
 
 export const onlinePaymentMode = () =>
@@ -29,15 +31,21 @@ function announcePaid(payment) {
   rentalEvents.emit('payment:received', { rental, customer: findUserById(rental.customer_id), payment });
 }
 
-/** GET /api/payments?status=&method= */
+/** GET /api/payments?status=&method=&page=&limit= */
 export function list(req, res) {
-  res.json({
-    payments: listPayments({
-      customerId: isStaff(req.user) ? undefined : req.user.id,
-      status: req.query.status ? requireOneOf(req.query.status, ['pending', 'paid', 'failed', 'expired'], 'status') : undefined,
-      method: req.query.method?.toString() || undefined,
-    }),
+  const filter = {
+    customerId: isStaff(req.user) ? undefined : req.user.id,
+    status: req.query.status ? requireOneOf(req.query.status, ['pending', 'paid', 'failed', 'expired'], 'status') : undefined,
+    method: req.query.method?.toString() || undefined,
+  };
+  const summary = summarizePayments(filter);
+  const paging = parsePagination(req.query, { defaultLimit: 12 });
+  const pagination = paging.enabled ? paginationMeta({ page: paging.page, limit: paging.limit, total: summary.total }) : undefined;
+  const payments = listPayments({
+    ...filter,
+    ...(pagination && { limit: pagination.limit, offset: (pagination.page - 1) * pagination.limit }),
   });
+  res.json(pagination ? { payments, netCollected: summary.netCollected, pagination } : { payments, netCollected: summary.netCollected });
 }
 
 /** GET /api/payments/online/status: which online payment mode is active (no secrets). */
@@ -49,7 +57,7 @@ export function onlineStatus(req, res) {
 export function record(req, res) {
   const rental = loadRentalFor(req.user, requireId(req.params.id));
   if (rental.status === 'cancelled') throw conflict('This rental is cancelled');
-  const kind = requireOneOf(req.body?.kind, ['deposit', 'balance', 'damage', 'refund'], 'kind');
+  const kind = requireOneOf(req.body?.kind, ['deposit', 'balance', 'damage', 'penalty', 'refund'], 'kind');
   const method = requireOneOf(req.body?.method, ['cash', 'gcash', 'bank'], 'method');
   const amount = requireMoney(req.body?.amount, 'Amount', { min: 0.01 });
   const reference = requireString(req.body?.reference, 'Reference number', { max: 40, optional: true });

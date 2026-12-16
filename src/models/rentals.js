@@ -1,14 +1,14 @@
 import { getDb } from '../db/index.js';
 
 const RENTAL_SELECT = `
-  SELECT r.*, u.name AS customer_name, u.email AS customer_email, u.phone AS customer_phone,
+  SELECT r.*, u.user_code AS customer_code, u.name AS customer_name, u.email AS customer_email, u.phone AS customer_phone,
     (SELECT COALESCE(SUM(CASE WHEN p.kind = 'refund' THEN -p.amount ELSE p.amount END), 0)
        FROM payments p WHERE p.rental_id = r.id AND p.status = 'paid') AS amount_paid,
     (SELECT COUNT(*) FROM rental_items ri WHERE ri.rental_id = r.id) AS item_lines,
     (SELECT COALESCE(SUM(ri.quantity), 0) FROM rental_items ri WHERE ri.rental_id = r.id) AS units
   FROM rentals r JOIN users u ON u.id = r.customer_id`;
 
-export function listRentals({ customerId, status, q, from, to, limit = 500 } = {}) {
+export function listRentals({ customerId, status, q, from, to, limit = 500, offset = 0 } = {}) {
   const where = [];
   const params = [];
   if (customerId) {
@@ -34,9 +34,40 @@ export function listRentals({ customerId, status, q, from, to, limit = 500 } = {
     where.push('r.start_date <= ?');
     params.push(to);
   }
-  const sql = `${RENTAL_SELECT} ${where.length ? `WHERE ${where.join(' AND ')}` : ''}
-    ORDER BY r.start_date DESC, r.id DESC LIMIT ?`;
-  return getDb().prepare(sql).all(...params, limit);
+  const whereSql = where.length ? `WHERE ${where.join(' AND ')}` : '';
+  const sql = `${RENTAL_SELECT} ${whereSql}
+    ORDER BY r.start_date DESC, r.id DESC LIMIT ? OFFSET ?`;
+  return getDb().prepare(sql).all(...params, limit, offset);
+}
+
+export function countRentals({ customerId, status, q, from, to } = {}) {
+  const where = [];
+  const params = [];
+  if (customerId) {
+    where.push('r.customer_id = ?');
+    params.push(customerId);
+  }
+  if (status === 'overdue') {
+    where.push("r.status = 'released' AND r.end_date < ?");
+    params.push(new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Manila' }).format(new Date()));
+  } else if (status) {
+    where.push('r.status = ?');
+    params.push(status);
+  }
+  if (q) {
+    where.push('(r.code LIKE ? OR r.event_name LIKE ? OR r.venue LIKE ? OR u.name LIKE ?)');
+    params.push(`%${q}%`, `%${q}%`, `%${q}%`, `%${q}%`);
+  }
+  if (from) {
+    where.push('r.end_date >= ?');
+    params.push(from);
+  }
+  if (to) {
+    where.push('r.start_date <= ?');
+    params.push(to);
+  }
+  const whereSql = where.length ? `WHERE ${where.join(' AND ')}` : '';
+  return getDb().prepare(`SELECT COUNT(*) AS n FROM rentals r JOIN users u ON u.id = r.customer_id ${whereSql}`).get(...params).n;
 }
 
 export const findRentalById = (id) => getDb().prepare(`${RENTAL_SELECT} WHERE r.id = ?`).get(id);
@@ -152,6 +183,11 @@ export function insertReturnCheck(check) {
 
 export const setDamageTotal = (id, damageTotal) =>
   getDb().prepare("UPDATE rentals SET damage_total = ?, updated_at = datetime('now') WHERE id = ?").run(damageTotal, id);
+
+export const setPenalty = (id, lateDays, penaltyTotal) =>
+  getDb()
+    .prepare("UPDATE rentals SET late_days = ?, penalty_total = ?, updated_at = datetime('now') WHERE id = ?")
+    .run(lateDays, penaltyTotal, id);
 
 export const deleteRental = (id) => getDb().prepare('DELETE FROM rentals WHERE id = ?').run(id).changes;
 

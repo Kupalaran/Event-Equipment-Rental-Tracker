@@ -40,20 +40,29 @@ export function quoteRental({ items, startDate, endDate, holidays = [] }) {
 }
 
 /**
+ * Late return penalty: PHP 100 per day past the scheduled end date (e.g. 1 day late = PHP 100).
+ */
+export function computeLatePenalty(endDate, returnDate, ratePerDay = RULES.LATE_PENALTY_PER_DAY) {
+  if (!endDate || !returnDate || returnDate <= endDate) return { lateDays: 0, penaltyTotal: 0 };
+  const lateDays = daysInclusive(endDate, returnDate) - 1;
+  return { lateDays, penaltyTotal: round2(lateDays * ratePerDay) };
+}
+
+/**
  * Money owed on a rental, from its payments.
  * Refunds are money going back to the customer, so they reduce "paid".
  *
- * @param {{ total:number, damageTotal?:number, depositRequired:number,
+ * @param {{ total:number, damageTotal?:number, penaltyTotal?:number, depositRequired:number,
  *           payments: Array<{kind:string, amount:number, status:string}> }} rental
  */
-export function computeBalance({ total, damageTotal = 0, depositRequired, payments }) {
+export function computeBalance({ total, damageTotal = 0, penaltyTotal = 0, depositRequired, payments }) {
   let paid = 0;
   for (const payment of payments) {
     if (payment.status !== 'paid') continue;
     paid += payment.kind === 'refund' ? -payment.amount : payment.amount;
   }
   paid = round2(paid);
-  const amountDue = round2(total + damageTotal);
+  const amountDue = round2(total + damageTotal + penaltyTotal);
   const balance = round2(amountDue - paid);
   return {
     amountDue,
