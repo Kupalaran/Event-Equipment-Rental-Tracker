@@ -155,6 +155,7 @@ All endpoints are under `/api`, take and return JSON, and use one error format: 
 | PUT | `/api/rentals/:id` | Edit a reserved booking | same as POST (without customerId) | `200 {"rental":{…}}` · `409` not reserved | owner of rental, staff |
 | PATCH | `/api/rentals/:id/status` | Release or cancel | `{"status":"released" \| "cancelled"}` | `200 {"rental":{…}}` · `409 {"error":"Collect the deposit first: …"}` | staff (customers: cancel unpaid) |
 | POST | `/api/rentals/:id/return` | Return checklist (auto-computes ₱100/day late penalty if overdue) | `{lines:[{rentalItemId, returnedGood, damaged, missing, notes?}]}` | `200 {"rental":{…},"summary":{"damageTotal":17500,"lateDays":0,"penaltyTotal":0,…}}` · `400` count mismatch | owner, staff |
+| POST | `/api/rentals/:id/notify` | Send customer email notice via Resend (or `logs/outbox.log`) | `{to?, subject?, text?}` | `200 {"to":"…","result":{"mode":"resend","id":"…"}}` · `502` | owner, staff |
 | DELETE | `/api/rentals/:id` | Delete a reserved/cancelled rental without payments | – | `204` · `409` | owner |
 | POST | `/api/rentals/:id/payments` | Record a counter payment or refund | `{kind: deposit\|balance\|damage\|penalty\|refund, method: cash\|gcash\|bank, amount, reference?}` | `201 {"payment":{…},"rental":{…}}` · `400` | owner, staff |
 | POST | `/api/rentals/:id/checkout` | Start online payment of what is due next | – | `201 {"checkoutUrl":"…","mode":"xendit-test"\|"simulated"}` · `409` nothing due · `502` | owner of rental, staff |
@@ -166,6 +167,7 @@ All endpoints are under `/api`, take and return JSON, and use one error format: 
 | POST | `/api/payments/xendit/webhook` | Xendit invoice callback (`x-callback-token` header checked) | Xendit invoice JSON `{id, external_id, status, amount}` | `200 {"received":true,"status":"paid"}` · `401` bad token | Xendit |
 | GET | `/api/reports/summary` | Dashboard counters | – | `200 {"rentals":{…},"payments":{…},"users":{…}}` | owner, staff |
 | GET | `/api/reports/utilization?from=&to=&format=csv\|xlsx` | Utilization report (JSON, CSV, or formatted Excel `.xlsx`) | – | `200 {"report":{rows,categories,totals,idle}}`, `text/csv`, or `.xlsx` · `400` | owner, staff |
+| GET | `/api/reports/email/status` | Email delivery mode (`resend` vs `outbox-log`) | – | `200 {"mode":"resend"\|"outbox-log","configured":true\|false}` | owner, staff |
 | GET | `/api/holidays?year=` | PH holidays (through our server, cached) | – | `200 {"year":2026,"holidays":[…]}` · `503` API down | signed in |
 
 ## 7. External APIs and payment provider
@@ -282,7 +284,7 @@ Seed: `npm run seed` (also runs automatically when the database is empty). All n
 npm test
 ```
 
-106 tests in `test/`, all passing (output saved in [`docs/test-results.txt`](docs/test-results.txt)):
+111 tests in `test/`, all passing (output saved in [`docs/test-results.txt`](docs/test-results.txt)):
 
 | File | Covers |
 | --- | --- |
@@ -331,7 +333,7 @@ Feature compared: availability, pricing and damage charges. `npm run test:slop` 
 | Accessibility | Low-contrast grey text, emoji icons | Labels, focus rings, skip link, AA contrast, `aria-live` |
 | Responsiveness | Fixed 4-column row breaks on phones | Mobile menu, stacked grids, scrollable tables |
 | Performance | No caching | Holiday API cached, minified CSS |
-| Tests | None | 106 tests |
+| Tests | None | 111 tests |
 | Documentation | None | This README, architecture page |
 
 ## 14. AI usage disclosure

@@ -36,6 +36,9 @@ before(async () => {
       if (holidayApiDown) return { ok: false, status: 503, json: async () => ({}) };
       return { ok: true, status: 200, json: async () => [{ date: XMAS, name: 'Christmas Day', localName: 'Araw ng Pasko' }] };
     }
+    if (String(url).includes('api.resend.com')) {
+      return { ok: true, status: 200, json: async () => ({ id: 'resend_mock_1' }) };
+    }
     return realFetch(url, options);
   });
 
@@ -541,6 +544,29 @@ describe('reports and external API endpoint', () => {
 
     const badPage = await call('/rentals?page=0', { cookie: owner });
     assert.equal(badPage.status, 400);
+  });
+
+  test('email status and sending rental notice through Resend (mocked)', async () => {
+    const staff = await login('staff01@example.com');
+    const rental = getDb().prepare('SELECT id FROM rentals LIMIT 1').get();
+
+    const statusRes = await call('/reports/email/status', { cookie: staff });
+    assert.equal(statusRes.status, 200);
+    assert.equal(statusRes.body.mode, 'outbox-log');
+
+    process.env.RESEND_API_KEY = 're_test_api_key';
+    try {
+      const sent = await call(`/rentals/${rental.id}/notify`, {
+        method: 'POST',
+        cookie: staff,
+        body: { to: 'verified@example.com', forceSend: true },
+      });
+      assert.equal(sent.status, 200);
+      assert.equal(sent.body.result.mode, 'resend');
+      assert.equal(sent.body.result.id, 'resend_mock_1');
+    } finally {
+      process.env.RESEND_API_KEY = '';
+    }
   });
 
   test('report with an invalid period returns 400', async () => {

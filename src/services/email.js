@@ -24,18 +24,69 @@ function writeToOutbox(message) {
   });
 }
 
-export async function sendEmail({ to, subject, text }) {
-  if (config.isTest) return { delivered: false, mode: 'test' };
+export async function sendEmail({ to, subject, text, bypassTestGuard = false }) {
+  if (config.isTest && !bypassTestGuard) return { delivered: false, mode: 'test' };
   if (!config.resendApiKey) return writeToOutbox({ to, subject, text });
 
-  const response = await fetch('https://api.resend.com/emails', {
-    method: 'POST',
-    headers: { Authorization: `Bearer ${config.resendApiKey}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ from: config.emailFrom, to: [to], subject, text }),
-    signal: AbortSignal.timeout(8000),
-  });
-  if (!response.ok) throw new Error(`Email API returned ${response.status}`);
-  return { delivered: true, mode: 'resend' };
+  let response;
+  try {
+    response = await fetch('https://api.resend.com/emails', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${config.resendApiKey}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ from: config.emailFrom, to: [to], subject, text }),
+      signal: AbortSignal.timeout(8000),
+    });
+  } catch (error) {
+    throw new Error(error.name === 'TimeoutError' ? 'Email service timed out' : 'Email service is unreachable', {
+      cause: error,
+    });
+  }
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    throw new Error(data.message ? `Resend error (${response.status}): ${data.message}` : `Email API returned ${response.status}`);
+  }
+  return { delivered: true, mode: 'resend', id: data.id ?? null };
+}
+
+/** Builds a ready-to-send customer email notice for a rental based on its current status and balance. */
+export function buildRentalNotice(rental) {
+  const b = rental.balance ?? {};
+  const lines = [`Hi ${rental.customer_name},`, ''];
+
+  if (rental.overdue) {
+    lines.push(
+      `Reminder: Your equipment rental ${rental.code} for "${rental.event_name}" was due back on ${rental.end_date} and is currently ${rental.late_days} day(s) overdue.`,
+      `A late penalty of ${peso(rental.penalty_total)} (₱100/day) currently applies.`,
+    );
+  } else if (rental.status === 'reserved') {
+    lines.push(
+      `Your equipment reservation ${rental.code} for "${rental.event_name}" (${rental.start_date} to ${rental.end_date}) at ${rental.venue} is confirmed.`,
+      b.depositPaid
+        ? `Your deposit of ${peso(rental.deposit_required)} has been received.`
+        : `Deposit required before release: ${peso(b.depositRemaining ?? rental.deposit_required)}.`,
+    );
+  } else if (rental.status === 'released') {
+    lines.push(
+      `Your equipment for ${rental.code} ("${rental.event_name}") is currently out with you and due back on ${rental.end_date}.`,
+    );
+  } else if (rental.status === 'returned') {
+    lines.push(`Thank you for returning the equipment for ${rental.code} ("${rental.event_name}").`);
+    if (rental.damage_total > 0) lines.push(`Damage/missing charges: ${peso(rental.damage_total)}.`);
+    if (rental.penalty_total > 0) lines.push(`Late return penalty (${rental.late_days} day(s)): ${peso(rental.penalty_total)}.`);
+  } else {
+    lines.push(`Update regarding rental ${rental.code} ("${rental.event_name}", status: ${rental.status}).`);
+  }
+
+  if (typeof b.balance === 'number' && b.balance > 0 && rental.status !== 'cancelled') {
+    lines.push(`Remaining balance due: ${peso(b.balance)}.`);
+  }
+  lines.push('', 'Thank you,', 'Event Equipment Rental Tracker');
+
+  const subjectPrefix = rental.overdue ? 'Overdue notice' : 'Rental update';
+  return {
+    subject: `${subjectPrefix}: ${rental.code} — ${rental.event_name}`,
+    text: lines.join('\n'),
+  };
 }
 
 /** Sends without letting a failure reach the caller: email is a side effect, not part of the booking. */
@@ -55,6 +106,16 @@ rentalEvents.on('rental:created', ({ rental, customer }) => {
   });
 });
 
+rentalEvents.on('rental:status', ({ rental, status }) => {
+  if (!rental?.customer_email) return;
+  const notice = buildRentalNotice(rental);
+  sendQuietly({
+    to: rental.customer_email,
+    subject: status === 'released' ? `Equipment released for ${rental.code}` : notice.subject,
+    text: notice.text,
+  });
+});
+
 rentalEvents.on('payment:received', ({ rental, customer, payment }) => {
   sendQuietly({
     to: customer.email,
@@ -64,10 +125,13 @@ rentalEvents.on('payment:received', ({ rental, customer, payment }) => {
 });
 
 rentalEvents.on('rental:returned', ({ rental, customer, summary }) => {
-  const damage = summary.damageTotal > 0 ? `Damage/missing charges: ${peso(summary.damageTotal)}.` : 'No damage found.';
+  const parts = [];
+  if (summary.damageTotal > 0) parts.push(`Damage/missing charges: ${peso(summary.damageTotal)}.`);
+  if (summary.penaltyTotal > 0) parts.push(`Late return penalty (${summary.lateDays} day(s)): ${peso(summary.penaltyTotal)}.`);
+  const details = parts.length > 0 ? parts.join(' ') : 'No damage or late penalty found.';
   sendQuietly({
     to: customer.email,
     subject: `Equipment for ${rental.code} checked in`,
-    text: `Hi ${customer.name},\n\nYour rented equipment was checked in. ${damage}`,
+    text: `Hi ${customer.name},\n\nYour rented equipment was checked in. ${details}`,
   });
 });

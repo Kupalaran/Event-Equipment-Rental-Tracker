@@ -52,7 +52,11 @@ export async function render(ctx) {
     history.replaceState(null, '', `#/rentals/${id}`);
   }
 
-  const [{ rental }, online] = await Promise.all([api(`/rentals/${id}`), api('/payments/online/status')]);
+  const [{ rental }, online, emailInfo] = await Promise.all([
+    api(`/rentals/${id}`),
+    api('/payments/online/status'),
+    staff ? api('/reports/email/status').catch(() => ({ mode: 'outbox-log', configured: false })) : Promise.resolve(null),
+  ]);
   const b = rental.balance;
   const paidOnline = rental.payments.some((p) => p.status === 'paid');
 
@@ -63,6 +67,7 @@ export async function render(ctx) {
   if (staff && rental.status !== 'cancelled' && (b.balance > 0 || b.paid > 0)) actions.push('<button class="btn-secondary" data-record>Record payment</button>');
   if (staff && rental.status === 'reserved') actions.push(`<button class="btn-secondary" data-release ${b.depositPaid ? '' : 'disabled title="Collect the deposit first"'}>Release equipment</button>`);
   if (staff && rental.status === 'released') actions.push('<button class="btn-primary" data-return>Check in equipment</button>');
+  if (staff) actions.push('<button class="btn-secondary" data-notify>Send email notice</button>');
   if (rental.status === 'reserved') actions.push(`<a class="btn-secondary" href="#/rentals/${id}/edit">Edit booking</a>`);
   if (rental.status === 'reserved' && (staff || !paidOnline)) actions.push('<button class="btn-danger" data-cancel>Cancel booking</button>');
   if (user.role === 'owner' && ['reserved', 'cancelled'].includes(rental.status) && !paidOnline) actions.push('<button class="btn-danger" data-delete>Delete</button>');
@@ -256,4 +261,54 @@ export async function render(ctx) {
       },
     }),
   );
+
+  on('[data-notify]', () => {
+    const defaultSubject = rental.overdue
+      ? `Overdue notice: ${rental.code} — ${rental.event_name}`
+      : `Rental update: ${rental.code} — ${rental.event_name}`;
+    const defaultLines = [
+      `Hi ${rental.customer_name},`,
+      '',
+      rental.overdue
+        ? `Reminder: Your rental ${rental.code} ("${rental.event_name}") is ${rental.late_days} day(s) overdue. Late penalty: ${peso(rental.penalty_total)} (₱100/day).`
+        : `Update for your rental ${rental.code} ("${rental.event_name}", ${fmtRange(rental.start_date, rental.end_date)}).`,
+      b.balance > 0 && rental.status !== 'cancelled' ? `Remaining balance due: ${peso(b.balance)}.` : '',
+      '',
+      'Thank you,',
+      'Event Equipment Rental Tracker',
+    ]
+      .filter((line, idx, arr) => !(line === '' && arr[idx - 1] === ''))
+      .join('\n');
+
+    openDialog({
+      title: 'Send email notice',
+      submitLabel: 'Send email',
+      body: `
+        <p class="notice text-xs">${
+          emailInfo?.configured
+            ? `<strong>Resend API is active</strong> (from ${esc(emailInfo.from)}). On Resend's free tier without a custom domain, you can only send to your verified Resend email.`
+            : '<strong>Outbox log mode:</strong> No <code>RESEND_API_KEY</code> is set, so this email will be saved to <code>logs/outbox.log</code>.'
+        }</p>
+        <div>
+          <label class="field-label" for="n-to">Recipient email</label>
+          <input class="input" id="n-to" name="to" type="email" required value="${esc(rental.customer_email)}">
+        </div>
+        <div>
+          <label class="field-label" for="n-subject">Subject</label>
+          <input class="input" id="n-subject" name="subject" required maxlength="150" value="${esc(defaultSubject)}">
+        </div>
+        <div>
+          <label class="field-label" for="n-text">Message</label>
+          <textarea class="input" id="n-text" name="text" rows="5" required maxlength="3000">${esc(defaultLines)}</textarea>
+        </div>`,
+      onSubmit: async (data) => {
+        const res = await api(`/rentals/${id}/notify`, { method: 'POST', body: data });
+        if (res.result?.mode === 'resend') {
+          toast(`Email sent via Resend (${res.result.id ?? 'ok'})`);
+        } else {
+          toast('Email saved to logs/outbox.log (no RESEND_API_KEY set)');
+        }
+      },
+    });
+  });
 }

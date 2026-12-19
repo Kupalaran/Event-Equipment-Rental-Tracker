@@ -6,6 +6,7 @@ import { bookingsInPeriod, rentalStats } from '../models/rentals.js';
 import { paymentTotals } from '../models/payments.js';
 import { countUsersByRole } from '../models/users.js';
 import { toCSV, buildUtilizationWorkbook, utilizationReport } from '../services/reports.js';
+import { emailMode } from '../services/email.js';
 import { fetchPhHolidays } from '../services/holidays.js';
 import { badRequest, HttpError } from '../utils/httpError.js';
 import { addDays, daysInclusive, todayISO } from '../utils/dates.js';
@@ -84,4 +85,13 @@ export async function holidays(req, res) {
   } catch (error) {
     throw new HttpError(503, `Holiday calendar is unavailable right now (${error.message}). Please try again later.`);
   }
+}
+
+/** GET /api/reports/email/status: shows whether Resend is active or using logs/outbox.log. */
+export function emailStatus(req, res) {
+  res.json({
+    mode: emailMode(),
+    configured: Boolean(config.resendApiKey),
+    from: config.emailFrom,
+  });
 }

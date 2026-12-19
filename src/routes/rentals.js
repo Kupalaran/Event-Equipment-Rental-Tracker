@@ -13,6 +13,7 @@ router.get('/:id', rentals.getOne);
 router.put('/:id', rentals.update);
 router.patch('/:id/status', rentals.changeStatus);
 router.post('/:id/return', requireRole('owner', 'staff'), rentals.checkIn);
+router.post('/:id/notify', requireRole('owner', 'staff'), rentals.notify);
 router.delete('/:id', requireRole('owner'), rentals.remove);
 
 // Payments that belong to one rental
