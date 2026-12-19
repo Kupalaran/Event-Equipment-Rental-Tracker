@@ -2,12 +2,13 @@ import { isStaff } from '../middleware/auth.js';
 import { countRentals, deleteRental, listRentals } from '../models/rentals.js';
 import { findUserById } from '../models/users.js';
 import { rentalEvents } from '../services/events.js';
+import { buildRentalNotice, sendEmail } from '../services/email.js';
 import { computeLatePenalty } from '../services/pricing.js';
 import * as rentalService from '../services/rentalService.js';
-import { badRequest, conflict, forbidden, notFound } from '../utils/httpError.js';
+import { badRequest, conflict, forbidden, HttpError, notFound } from '../utils/httpError.js';
 import { todayISO } from '../utils/dates.js';
 import { paginationMeta, parsePagination } from '../utils/paginate.js';
-import { requireDate, requireId, requireInt, requireOneOf, requireString } from '../utils/validate.js';
+import { requireDate, requireEmail, requireId, requireInt, requireOneOf, requireString } from '../utils/validate.js';
 
 const STATUSES = ['reserved', 'released', 'returned', 'cancelled', 'overdue'];
 
@@ -136,4 +137,20 @@ export function remove(req, res) {
   }
   deleteRental(id);
   res.status(204).end();
+}
+
+/** POST /api/rentals/:id/notify: sends an email notice via Resend (or outbox.log when unconfigured). */
+export async function notify(req, res) {
+  const rental = loadRentalFor(req.user, requireId(req.params.id));
+  const defaults = buildRentalNotice(rental);
+  const to = req.body?.to ? requireEmail(req.body.to, 'Recipient email') : rental.customer_email;
+  const subject = req.body?.subject ? requireString(req.body.subject, 'Subject', { min: 2, max: 150 }) : defaults.subject;
+  const text = req.body?.text ? requireString(req.body.text, 'Message', { min: 2, max: 3000 }) : defaults.text;
+
+  try {
+    const result = await sendEmail({ to, subject, text, bypassTestGuard: Boolean(req.body?.forceSend) });
+    res.json({ to, subject, result });
+  } catch (error) {
+    throw new HttpError(502, `Could not send email: ${error.message}`);
+  }
 }
