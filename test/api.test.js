@@ -16,6 +16,7 @@ const { addDays, todayISO } = await import('../src/utils/dates.js');
 let server;
 let base;
 let holidayApiDown = false;
+let lastXenditInvoiceBody = null;
 const realFetch = globalThis.fetch;
 const today = todayISO();
 // The next Christmas that is at least 2 days away (bookings can be made up to 365 days ahead).
@@ -38,6 +39,14 @@ before(async () => {
     }
     if (String(url).includes('api.resend.com')) {
       return { ok: true, status: 200, json: async () => ({ id: 'resend_mock_1' }) };
+    }
+    if (String(url).includes('api.xendit.co/v2/invoices')) {
+      lastXenditInvoiceBody = JSON.parse(options.body);
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({ id: 'inv_redirect_test', invoice_url: 'https://checkout-staging.xendit.co/web/inv_redirect_test', status: 'PENDING' }),
+      };
     }
     return realFetch(url, options);
   });
@@ -566,6 +575,32 @@ describe('reports and external API endpoint', () => {
       assert.equal(sent.body.result.id, 'resend_mock_1');
     } finally {
       process.env.RESEND_API_KEY = '';
+    }
+  });
+
+  test('Xendit checkout uses RENDER_EXTERNAL_URL instead of localhost when APP_URL is unset', async () => {
+    const staff = await login('staff01@example.com');
+    const unpaid = getDb()
+      .prepare(
+        `SELECT r.id FROM rentals r WHERE r.status = 'reserved'
+         AND (SELECT COALESCE(SUM(p.amount), 0) FROM payments p WHERE p.rental_id = r.id AND p.status = 'paid') < r.total
+         LIMIT 1`,
+      )
+      .get();
+    assert.ok(unpaid);
+
+    process.env.XENDIT_SECRET_KEY = 'xnd_development_test';
+    process.env.APP_URL = '';
+    process.env.RENDER_EXTERNAL_URL = 'https://event-equipment-rental-tracker.onrender.com';
+    try {
+      const res = await call(`/rentals/${unpaid.id}/checkout`, { method: 'POST', cookie: staff });
+      assert.equal(res.status, 201);
+      assert.equal(res.body.mode, 'xendit-test');
+      assert.match(lastXenditInvoiceBody.success_redirect_url, /^https:\/\/event-equipment-rental-tracker\.onrender\.com\/app\.html#\/rentals\/\d+\?paid=\d+$/);
+    } finally {
+      process.env.XENDIT_SECRET_KEY = '';
+      delete process.env.RENDER_EXTERNAL_URL;
+      delete process.env.APP_URL;
     }
   });
 

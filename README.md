@@ -284,7 +284,7 @@ Seed: `npm run seed` (also runs automatically when the database is empty). All n
 npm test
 ```
 
-111 tests in `test/`, all passing (output saved in [`docs/test-results.txt`](docs/test-results.txt)):
+112 tests in `test/`, all passing (output saved in [`docs/test-results.txt`](docs/test-results.txt)):
 
 | File | Covers |
 | --- | --- |
@@ -333,7 +333,7 @@ Feature compared: availability, pricing and damage charges. `npm run test:slop` 
 | Accessibility | Low-contrast grey text, emoji icons | Labels, focus rings, skip link, AA contrast, `aria-live` |
 | Responsiveness | Fixed 4-column row breaks on phones | Mobile menu, stacked grids, scrollable tables |
 | Performance | No caching | Holiday API cached, minified CSS |
-| Tests | None | 111 tests |
+| Tests | None | 112 tests |
 | Documentation | None | This README, architecture page |
 
 ## 14. AI usage disclosure

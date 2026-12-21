@@ -20,6 +20,14 @@ import { requireId, requireMoney, requireOneOf, requireString } from '../utils/v
 export const onlinePaymentMode = () =>
   xendit.isXenditConfigured() ? 'xendit-test' : config.paymentSimulator ? 'simulated' : 'disabled';
 
+function resolveReturnBaseUrl(req) {
+  const configured = process.env.APP_URL?.trim().replace(/\/+$/, '');
+  if (configured && !/^https?:\/\/localhost(?::\d+)?$/i.test(configured)) return configured;
+  if (process.env.RENDER_EXTERNAL_URL) return process.env.RENDER_EXTERNAL_URL.replace(/\/+$/, '');
+  const host = req.get('host');
+  return host ? `${req.protocol}://${host}` : config.appUrl;
+}
+
 function loadRentalFor(user, rentalId) {
   const rental = getRentalDetail(rentalId);
   if (!rental || (!isStaff(user) && rental.customer_id !== user.id)) throw notFound('Rental not found');
@@ -111,14 +119,15 @@ export async function checkout(req, res) {
     return res.status(201).json({ payment: findPaymentById(payment.id), checkoutUrl, mode });
   }
 
+  const baseUrl = resolveReturnBaseUrl(req);
   try {
     const invoice = await xendit.createInvoice({
       externalId: reference,
       amount,
       payerEmail: rental.customer_email,
       description: `${kind === 'deposit' ? 'Deposit' : 'Balance'} for ${rental.code} (${rental.event_name})`,
-      successUrl: `${config.appUrl}/app.html#/rentals/${rental.id}?paid=${payment.id}`,
-      failureUrl: `${config.appUrl}/app.html#/rentals/${rental.id}?failed=${payment.id}`,
+      successUrl: `${baseUrl}/app.html#/rentals/${rental.id}?paid=${payment.id}`,
+      failureUrl: `${baseUrl}/app.html#/rentals/${rental.id}?failed=${payment.id}`,
     });
     updatePaymentStatus(payment.id, 'pending', { providerInvoiceId: invoice.id, checkoutUrl: invoice.url });
     res.status(201).json({ payment: findPaymentById(payment.id), checkoutUrl: invoice.url, mode });

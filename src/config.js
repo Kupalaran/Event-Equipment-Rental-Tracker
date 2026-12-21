@@ -22,7 +22,7 @@ export const config = {
     return this.env === 'test';
   },
   get appUrl() {
-    return (process.env.APP_URL || `http://localhost:${this.port}`).replace(/\/+$/, '');
+    return (process.env.APP_URL || process.env.RENDER_EXTERNAL_URL || `http://localhost:${this.port}`).replace(/\/+$/, '');
   },
   get dbFile() {
     return process.env.DB_FILE || path.join(ROOT_DIR, 'data', 'rental.db');
